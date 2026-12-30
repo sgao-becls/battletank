@@ -1,0 +1,662 @@
+{
+  "1": [
+    {
+      "type": "basic"
+    },
+    {
+      "type": "basic"
+    },
+    {
+      "type": "fast",
+      "drop": "star"
+    },
+    {
+      "type": "basic"
+    },
+    {
+      "type": "basic"
+    },
+    {
+      "type": "basic"
+    },
+    {
+      "type": "basic"
+    },
+    {
+      "type": "fast",
+      "drop": "helmet"
+    },
+    {
+      "type": "basic"
+    },
+    {
+      "type": "basic"
+    },
+    {
+      "type": "basic"
+    },
+    {
+      "type": "basic"
+    },
+    {
+      "type": "fast",
+      "drop": "grenade"
+    },
+    {
+      "type": "basic"
+    },
+    {
+      "type": "basic"
+    },
+    {
+      "type": "basic"
+    },
+    {
+      "type": "basic"
+    },
+    {
+      "type": "fast",
+      "drop": "star"
+    },
+    {
+      "type": "basic"
+    },
+    {
+      "type": "basic"
+    }
+  ],
+  "2": [
+    {
+      "type": "basic"
+    },
+    {
+      "type": "basic"
+    },
+    {
+      "type": "fast",
+      "drop": "shovel"
+    },
+    {
+      "type": "basic"
+    },
+    {
+      "type": "basic"
+    },
+    {
+      "type": "power"
+    },
+    {
+      "type": "basic"
+    },
+    {
+      "type": "basic",
+      "drop": "clock"
+    },
+    {
+      "type": "fast"
+    },
+    {
+      "type": "basic"
+    },
+    {
+      "type": "basic"
+    },
+    {
+      "type": "basic"
+    },
+    {
+      "type": "fast",
+      "drop": "life"
+    },
+    {
+      "type": "basic"
+    },
+    {
+      "type": "basic"
+    },
+    {
+      "type": "power"
+    },
+    {
+      "type": "basic"
+    },
+    {
+      "type": "basic",
+      "drop": "star"
+    },
+    {
+      "type": "fast"
+    },
+    {
+      "type": "basic"
+    }
+  ],
+  "3": [
+    {
+      "type": "basic"
+    },
+    {
+      "type": "fast"
+    },
+    {
+      "type": "basic",
+      "drop": "star"
+    },
+    {
+      "type": "basic"
+    },
+    {
+      "type": "power"
+    },
+    {
+      "type": "basic"
+    },
+    {
+      "type": "armor"
+    },
+    {
+      "type": "basic",
+      "drop": "grenade"
+    },
+    {
+      "type": "fast"
+    },
+    {
+      "type": "basic"
+    },
+    {
+      "type": "basic"
+    },
+    {
+      "type": "fast"
+    },
+    {
+      "type": "basic",
+      "drop": "helmet"
+    },
+    {
+      "type": "basic"
+    },
+    {
+      "type": "power"
+    },
+    {
+      "type": "basic"
+    },
+    {
+      "type": "armor"
+    },
+    {
+      "type": "basic",
+      "drop": "star"
+    },
+    {
+      "type": "fast"
+    },
+    {
+      "type": "basic"
+    }
+  ],
+  "4": [
+    {
+      "type": "basic"
+    },
+    {
+      "type": "fast"
+    },
+    {
+      "type": "basic",
+      "drop": "star"
+    },
+    {
+      "type": "power"
+    },
+    {
+      "type": "basic"
+    },
+    {
+      "type": "armor"
+    },
+    {
+      "type": "fast"
+    },
+    {
+      "type": "basic",
+      "drop": "clock"
+    },
+    {
+      "type": "basic"
+    },
+    {
+      "type": "fast"
+    },
+    {
+      "type": "power"
+    },
+    {
+      "type": "basic"
+    },
+    {
+      "type": "basic",
+      "drop": "shovel"
+    },
+    {
+      "type": "fast"
+    },
+    {
+      "type": "basic"
+    },
+    {
+      "type": "armor"
+    },
+    {
+      "type": "power"
+    },
+    {
+      "type": "basic",
+      "drop": "grenade"
+    },
+    {
+      "type": "fast"
+    },
+    {
+      "type": "basic"
+    }
+  ],
+  "5": [
+    {
+      "type": "basic"
+    },
+    {
+      "type": "fast"
+    },
+    {
+      "type": "power",
+      "drop": "star"
+    },
+    {
+      "type": "basic"
+    },
+    {
+      "type": "armor"
+    },
+    {
+      "type": "fast"
+    },
+    {
+      "type": "basic"
+    },
+    {
+      "type": "power",
+      "drop": "life"
+    },
+    {
+      "type": "basic"
+    },
+    {
+      "type": "fast"
+    },
+    {
+      "type": "armor"
+    },
+    {
+      "type": "basic"
+    },
+    {
+      "type": "power",
+      "drop": "helmet"
+    },
+    {
+      "type": "basic"
+    },
+    {
+      "type": "fast"
+    },
+    {
+      "type": "basic"
+    },
+    {
+      "type": "armor"
+    },
+    {
+      "type": "power",
+      "drop": "clock"
+    },
+    {
+      "type": "fast"
+    },
+    {
+      "type": "basic"
+    }
+  ],
+  "6": [
+    {
+      "type": "basic"
+    },
+    {
+      "type": "fast"
+    },
+    {
+      "type": "power",
+      "drop": "star"
+    },
+    {
+      "type": "armor"
+    },
+    {
+      "type": "basic"
+    },
+    {
+      "type": "fast"
+    },
+    {
+      "type": "basic"
+    },
+    {
+      "type": "power",
+      "drop": "grenade"
+    },
+    {
+      "type": "armor"
+    },
+    {
+      "type": "basic"
+    },
+    {
+      "type": "fast"
+    },
+    {
+      "type": "power"
+    },
+    {
+      "type": "armor",
+      "drop": "shovel"
+    },
+    {
+      "type": "basic"
+    },
+    {
+      "type": "fast"
+    },
+    {
+      "type": "basic"
+    },
+    {
+      "type": "power"
+    },
+    {
+      "type": "armor",
+      "drop": "star"
+    },
+    {
+      "type": "fast"
+    },
+    {
+      "type": "basic"
+    }
+  ],
+  "7": [
+    {
+      "type": "fast"
+    },
+    {
+      "type": "basic"
+    },
+    {
+      "type": "armor",
+      "drop": "helmet"
+    },
+    {
+      "type": "power"
+    },
+    {
+      "type": "fast"
+    },
+    {
+      "type": "basic"
+    },
+    {
+      "type": "armor"
+    },
+    {
+      "type": "power",
+      "drop": "star"
+    },
+    {
+      "type": "fast"
+    },
+    {
+      "type": "basic"
+    },
+    {
+      "type": "armor"
+    },
+    {
+      "type": "fast"
+    },
+    {
+      "type": "power",
+      "drop": "clock"
+    },
+    {
+      "type": "basic"
+    },
+    {
+      "type": "armor"
+    },
+    {
+      "type": "fast"
+    },
+    {
+      "type": "power"
+    },
+    {
+      "type": "basic",
+      "drop": "grenade"
+    },
+    {
+      "type": "armor"
+    },
+    {
+      "type": "fast"
+    }
+  ],
+  "8": [
+    {
+      "type": "armor"
+    },
+    {
+      "type": "fast"
+    },
+    {
+      "type": "power",
+      "drop": "star"
+    },
+    {
+      "type": "basic"
+    },
+    {
+      "type": "armor"
+    },
+    {
+      "type": "fast"
+    },
+    {
+      "type": "power"
+    },
+    {
+      "type": "basic",
+      "drop": "life"
+    },
+    {
+      "type": "armor"
+    },
+    {
+      "type": "fast"
+    },
+    {
+      "type": "power"
+    },
+    {
+      "type": "armor"
+    },
+    {
+      "type": "basic",
+      "drop": "shovel"
+    },
+    {
+      "type": "fast"
+    },
+    {
+      "type": "power"
+    },
+    {
+      "type": "armor"
+    },
+    {
+      "type": "basic"
+    },
+    {
+      "type": "fast",
+      "drop": "star"
+    },
+    {
+      "type": "power"
+    },
+    {
+      "type": "armor"
+    }
+  ],
+  "9": [
+    {
+      "type": "armor"
+    },
+    {
+      "type": "fast"
+    },
+    {
+      "type": "power",
+      "drop": "helmet"
+    },
+    {
+      "type": "basic"
+    },
+    {
+      "type": "armor"
+    },
+    {
+      "type": "fast"
+    },
+    {
+      "type": "power"
+    },
+    {
+      "type": "armor",
+      "drop": "grenade"
+    },
+    {
+      "type": "basic"
+    },
+    {
+      "type": "armor"
+    },
+    {
+      "type": "fast"
+    },
+    {
+      "type": "power"
+    },
+    {
+      "type": "armor",
+      "drop": "star"
+    },
+    {
+      "type": "fast"
+    },
+    {
+      "type": "power"
+    },
+    {
+      "type": "armor"
+    },
+    {
+      "type": "basic"
+    },
+    {
+      "type": "fast",
+      "drop": "clock"
+    },
+    {
+      "type": "power"
+    },
+    {
+      "type": "armor"
+    }
+  ],
+  "10": [
+    {
+      "type": "armor"
+    },
+    {
+      "type": "power"
+    },
+    {
+      "type": "fast",
+      "drop": "star"
+    },
+    {
+      "type": "armor"
+    },
+    {
+      "type": "power"
+    },
+    {
+      "type": "basic"
+    },
+    {
+      "type": "armor"
+    },
+    {
+      "type": "fast",
+      "drop": "shovel"
+    },
+    {
+      "type": "power"
+    },
+    {
+      "type": "armor"
+    },
+    {
+      "type": "armor"
+    },
+    {
+      "type": "power"
+    },
+    {
+      "type": "fast",
+      "drop": "grenade"
+    },
+    {
+      "type": "armor"
+    },
+    {
+      "type": "power"
+    },
+    {
+      "type": "basic"
+    },
+    {
+      "type": "armor"
+    },
+    {
+      "type": "fast",
+      "drop": "life"
+    },
+    {
+      "type": "power"
+    },
+    {
+      "type": "armor"
+    }
+  ]
+}

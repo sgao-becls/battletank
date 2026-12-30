@@ -1,0 +1,51 @@
+extends Control
+
+var title_button: Button
+
+func _ready() -> void:
+	Sfx.play(&"victory")
+	var font := GameState.ui_font()
+
+	var bg := ColorRect.new()
+	bg.color = Color(0.11, 0.19, 0.13)
+	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(bg)
+
+	var center := CenterContainer.new()
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(center)
+
+	var vbox := VBoxContainer.new()
+	vbox.add_theme_constant_override("separation", 28)
+	center.add_child(vbox)
+
+	var title_lbl := Label.new()
+	title_lbl.text = "通关胜利"
+	title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title_lbl.add_theme_font_override("font", font)
+	title_lbl.add_theme_font_size_override("font_size", 58)
+	title_lbl.add_theme_color_override("font_color", Color(0.96, 0.84, 0.22))
+	vbox.add_child(title_lbl)
+
+	var score_lbl := Label.new()
+	score_lbl.text = "最终总分：%d" % GameState.score
+	score_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	score_lbl.add_theme_font_override("font", font)
+	score_lbl.add_theme_font_size_override("font_size", 30)
+	score_lbl.add_theme_color_override("font_color", Color(0.94, 0.94, 0.86))
+	vbox.add_child(score_lbl)
+
+	title_button = Button.new()
+	title_button.text = "返回标题"
+	title_button.custom_minimum_size = Vector2(220, 54)
+	title_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	title_button.add_theme_font_override("font", font)
+	title_button.add_theme_font_size_override("font_size", 24)
+	title_button.pressed.connect(_on_title_pressed)
+	vbox.add_child(title_button)
+
+	title_button.grab_focus()
+
+func _on_title_pressed() -> void:
+	GameState.new_game()
+	get_tree().change_scene_to_file("res://scenes/title.tscn")

@@ -5,6 +5,9 @@ enum Outcome { NONE, CLEAR, BASE_DESTROYED, NO_LIVES }
 const MAX_ON_SCREEN := 6
 const CLEAR_DELAY := 3.0
 const PLAYFIELD := 832.0
+const STICK_DEADZONE := 0.5
+const STICK_RELEASE := 0.4
+const STICK_AXIS_BIAS := 0.2
 
 signal finished(outcome: Outcome)
 
@@ -37,6 +40,7 @@ var _effects_layer: Node2D
 var _pause_overlay: Control
 var _next_group_id := 0
 var _dir_stack: Array[Vector2i] = []
+var _stick_dir := Vector2i.ZERO
 var _explosions: Array[Dictionary] = []
 var _exp_textures: Array[Texture2D] = []
 
@@ -106,7 +110,7 @@ func _build_pause_overlay() -> void:
 
 	var font := GameState.ui_font()
 	var lbl := Label.new()
-	lbl.text = "已暂停, 按P或Esc继续"
+	lbl.text = "已暂停, 按P、Esc或手柄Options / Start继续"
 	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	lbl.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -233,7 +237,25 @@ func _step_timers(delta: float) -> void:
 	_bush_layer.queue_redraw()
 	_effects_layer.queue_redraw()
 
+func _update_stick_dir() -> void:
+	var v := Input.get_vector("stick_left", "stick_right", "stick_up", "stick_down", 0.0)
+	var d := Vector2i.ZERO
+	if v.length() >= (STICK_DEADZONE if _stick_dir == Vector2i.ZERO else STICK_RELEASE):
+		var bias := STICK_AXIS_BIAS * float(absi(_stick_dir.x) - absi(_stick_dir.y))
+		if absf(v.x) + bias >= absf(v.y):
+			d = Vector2i(int(signf(v.x)), 0)
+		else:
+			d = Vector2i(0, int(signf(v.y)))
+	if d != _stick_dir and d != Vector2i.ZERO:
+		_dir_stack.erase(d)
+		_dir_stack.append(d)
+	_stick_dir = d
+
+func _is_dir_held(d: Vector2i, action: String) -> bool:
+	return d == _stick_dir or Input.is_action_pressed(action)
+
 func _get_input_dir() -> Vector2i:
+	_update_stick_dir()
 	var action_for := {
 		Vector2i.UP: "move_up",
 		Vector2i.DOWN: "move_down",
@@ -243,12 +265,12 @@ func _get_input_dir() -> Vector2i:
 	var i := _dir_stack.size() - 1
 	while i >= 0:
 		var d := _dir_stack[i]
-		if Input.is_action_pressed(action_for[d]):
+		if _is_dir_held(d, action_for[d]):
 			return d
 		_dir_stack.remove_at(i)
 		i -= 1
 	for d: Vector2i in action_for:
-		if Input.is_action_pressed(action_for[d]):
+		if _is_dir_held(d, action_for[d]):
 			return d
 	return Vector2i.ZERO
 

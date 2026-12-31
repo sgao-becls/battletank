@@ -31,7 +31,9 @@ func _run_all() -> void:
 	test_ui_font()
 	await test_battle_real_paths()
 	await test_ui_scenes()
+	await test_gamepad_battle()
 	await test_scene_flow()
+	await test_gamepad_flow()
 
 func check(cond: bool, label: String) -> void:
 	if cond:
@@ -1172,4 +1174,256 @@ func test_scene_flow() -> void:
 	if await _wait_scene("victory") == null:
 		return
 	await _press_enter()
-	await _wait_scene("title")
+	await _wait_scene("stage_intro")
+
+func _send_joy_button(button: JoyButton, pressed: bool) -> void:
+	var ev := InputEventJoypadButton.new()
+	ev.button_index = button
+	ev.pressed = pressed
+	Input.parse_input_event(ev)
+
+func _send_stick(x: float, y: float) -> void:
+	for pair: Array in [[JOY_AXIS_LEFT_X, x], [JOY_AXIS_LEFT_Y, y]]:
+		var ev := InputEventJoypadMotion.new()
+		ev.axis = pair[0]
+		ev.axis_value = pair[1]
+		Input.parse_input_event(ev)
+
+func _tap_joy(button: JoyButton) -> void:
+	_send_joy_button(button, true)
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	_send_joy_button(button, false)
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+
+func _frames(n: int) -> void:
+	for _f in range(n):
+		await get_tree().physics_frame
+
+func test_gamepad_battle() -> void:
+	var b := _make_battle(1, 301)
+	await _frames(1)
+	_clear_enemies(b)
+	b.spawn_queue = [{"type": "basic"}]
+	b.spawn_timer = 99999.0
+	for y in range(26):
+		for x in range(26):
+			b.terrain.set_cell(x, y, ".")
+	var home := Vector2(320, 320)
+
+	var rows := [
+		[JOY_BUTTON_DPAD_UP, Vector2i.UP], [JOY_BUTTON_DPAD_DOWN, Vector2i.DOWN],
+		[JOY_BUTTON_DPAD_LEFT, Vector2i.LEFT], [JOY_BUTTON_DPAD_RIGHT, Vector2i.RIGHT],
+	]
+	for row: Array in rows:
+		var d: Vector2i = row[1]
+		for use_stick: bool in [false, true]:
+			b.player.position = home
+			if use_stick:
+				_send_stick(d.x, d.y)
+			else:
+				_send_joy_button(row[0], true)
+			await _frames(5)
+			var moved: Vector2 = b.player.position - home
+			check(b.player.dir == d and moved.dot(Vector2(d)) > 0.0 and is_zero_approx(moved.dot(Vector2(d.y, d.x))), "G1 move %s stick=%s" % [d, use_stick])
+			if use_stick:
+				_send_stick(0.0, 0.0)
+			else:
+				_send_joy_button(row[0], false)
+			await _frames(2)
+			var stop: Vector2 = b.player.position
+			await _frames(5)
+			check(b.player.position == stop, "G1 stops %s stick=%s" % [d, use_stick])
+
+	b.player.position = home
+	for v: Vector2 in [Vector2(0.3, 0.0), Vector2(0.0, -0.45), Vector2(0.3, 0.3), Vector2(-0.45, 0.1)]:
+		_send_stick(v.x, v.y)
+		await _frames(3)
+	check(b.player.position == home, "G2 stick inside deadzone does not move")
+
+	_send_stick(0.55, 0.0)
+	await _frames(5)
+	check(b.player.position.x > home.x, "G2 stick at 0.55 moves")
+	_send_stick(0.3, 0.0)
+	await _frames(2)
+	var released: Vector2 = b.player.position
+	await _frames(5)
+	check(b.player.position == released, "G2 stick back inside deadzone stops")
+	_send_stick(0.0, 0.0)
+	await _frames(2)
+
+	_send_stick(0.75, 0.6)
+	await _frames(3)
+	var turned := false
+	for i in range(30):
+		var s := 0.05 if i % 2 == 0 else -0.05
+		_send_stick(0.7 - s, 0.7 + s)
+		await _frames(1)
+		turned = turned or b.player.dir != Vector2i.RIGHT
+	check(not turned, "G3 diagonal jitter keeps direction")
+	_send_stick(0.2, 0.9)
+	await _frames(3)
+	check(b.player.dir == Vector2i.DOWN, "G3 clear axis change turns")
+
+	_send_key(KEY_A, true)
+	await _frames(3)
+	_send_stick(0.21, 0.91)
+	await _frames(3)
+	check(b.player.dir == Vector2i.LEFT, "G4 key pressed after stick wins despite stick jitter")
+	_send_key(KEY_A, false)
+	await _frames(3)
+	check(b.player.dir == Vector2i.DOWN, "G4 releasing key falls back to stick")
+	_send_joy_button(JOY_BUTTON_DPAD_UP, true)
+	await _frames(3)
+	check(b.player.dir == Vector2i.UP, "G4 dpad pressed after stick wins")
+	_send_joy_button(JOY_BUTTON_DPAD_UP, false)
+	await _frames(3)
+	check(b.player.dir == Vector2i.DOWN, "G4 releasing dpad falls back to stick")
+	_send_stick(0.0, 0.0)
+	await _frames(3)
+
+	_send_key(KEY_A, true)
+	await _frames(3)
+	_send_stick(0.0, 0.9)
+	await _frames(3)
+	check(b.player.dir == Vector2i.DOWN, "G4 stick pushed after key wins")
+	_send_key(KEY_A, false)
+	_send_stick(0.0, 0.0)
+	await _frames(3)
+
+	_send_stick(0.0, 0.52)
+	await _frames(3)
+	_send_key(KEY_A, true)
+	await _frames(3)
+	_send_stick(0.0, 0.49)
+	await _frames(3)
+	_send_stick(0.0, 0.52)
+	await _frames(3)
+	check(b.player.dir == Vector2i.LEFT, "G4 stick deadzone boundary jitter does not steal from key")
+	_send_key(KEY_A, false)
+	_send_stick(0.0, 0.0)
+	await _frames(3)
+
+	GameState.stars = 7
+	b.player.position = home
+	b.player.dir = Vector2i.UP
+	await _tap_joy(JOY_BUTTON_A)
+	check(b.bullets.size() == 5 and b.player_group_count() == 1 and b.bullets[0].can_break_steel, "G5 A fires one 5-bullet group")
+	await _tap_joy(JOY_BUTTON_A)
+	check(b.player_group_count() == 2, "G5 A fires second group")
+
+	await _tap_joy(JOY_BUTTON_START)
+	check(get_tree().paused and b.get_node("PauseOverlay").visible, "G6 Start pauses")
+	var muted := AudioServer.is_bus_mute(0)
+	await _tap_joy(JOY_BUTTON_BACK)
+	check(AudioServer.is_bus_mute(0) != muted, "G7 Back toggles mute while paused")
+	await _tap_joy(JOY_BUTTON_BACK)
+	check(AudioServer.is_bus_mute(0) == muted, "G7 Back toggles mute back")
+	_send_key(KEY_M, true)
+	await _frames(2)
+	_send_key(KEY_M, false)
+	await _frames(2)
+	check(AudioServer.is_bus_mute(0) != muted, "G7 KEY_M toggles mute")
+	_send_key(KEY_M, true)
+	await _frames(2)
+	_send_key(KEY_M, false)
+	await _frames(2)
+	check(AudioServer.is_bus_mute(0) == muted, "G7 KEY_M toggles mute back")
+	await _tap_joy(JOY_BUTTON_START)
+	check(not get_tree().paused and not b.get_node("PauseOverlay").visible, "G6 Start resumes")
+	await _free_battle(b)
+
+func _check_guard_mute(page: String) -> void:
+	var muted := AudioServer.is_bus_mute(0)
+	await _tap_joy(JOY_BUTTON_BACK)
+	check(AudioServer.is_bus_mute(0) != muted, "G9 %s guard lets Back toggle mute" % page)
+	AudioServer.set_bus_mute(0, muted)
+
+func test_gamepad_flow() -> void:
+	for key: Key in [KEY_SPACE, KEY_KP_ENTER]:
+		get_tree().change_scene_to_file("res://scenes/title.tscn")
+		if await _wait_scene("title") == null:
+			return
+		_send_key(key, true)
+		await _frames(2)
+		_send_key(key, false)
+		await _frames(2)
+		if await _wait_scene("stage_intro") == null:
+			return
+	for button: JoyButton in [JOY_BUTTON_A, JOY_BUTTON_START]:
+		get_tree().change_scene_to_file("res://scenes/title.tscn")
+		if await _wait_scene("title") == null:
+			return
+		await _tap_joy(button)
+		if await _wait_scene("stage_intro") == null:
+			return
+		var b := await _wait_scene("battle")
+		if b == null:
+			return
+		check(not get_tree().paused and b.bullets.is_empty(), "G8 confirm does not leak into battle")
+		GameState.score = 500
+		GameState.lives = 0
+		var over := await _wait_scene("game_over")
+		if over == null:
+			return
+		await _check_guard_mute("GameOver")
+		_send_stick(1.0, 0.0)
+		await _frames(2)
+		_send_stick(0.0, 0.0)
+		await _frames(1)
+		check(over.restart_button.has_focus(), "G9 GameOver stick right during guard keeps focus")
+		await _tap_joy(JOY_BUTTON_DPAD_RIGHT)
+		check(over.restart_button.has_focus(), "G9 GameOver dpad right during guard keeps focus")
+		await _tap_joy(button)
+		await _frames(3)
+		check(get_tree().current_scene == over, "G9 GameOver ignores gamepad confirm right after battle")
+		await _frames(6)
+		await _tap_joy(button)
+		await _frames(3)
+		check(get_tree().current_scene == over, "G9 GameOver ignores gamepad confirm at 0.4s")
+		await _frames(20)
+		await _tap_joy(JOY_BUTTON_DPAD_RIGHT)
+		check(over.title_button.has_focus(), "G9 GameOver dpad right after guard moves focus to title")
+		await _tap_joy(JOY_BUTTON_DPAD_LEFT)
+		await _tap_joy(button)
+		if await _wait_scene("stage_intro") == null:
+			return
+		check(GameState.stage == 1 and GameState.lives == 3 and GameState.score == 0, "G8 restart resets state")
+		b = await _wait_scene("battle")
+		if b == null:
+			return
+		check(not get_tree().paused and b.bullets.is_empty(), "G8 restart battle has no pause or bullets")
+		GameState.stage = 10
+		b.spawn_queue.clear()
+		_clear_enemies(b)
+		var clear := await _wait_scene("stage_clear")
+		if clear == null:
+			return
+		await _check_guard_mute("StageClear")
+		await _tap_joy(button)
+		await _frames(3)
+		check(get_tree().current_scene == clear, "G9 StageClear ignores gamepad confirm right after battle")
+		await _frames(13)
+		await _tap_joy(button)
+		await _frames(3)
+		check(get_tree().current_scene == clear, "G9 StageClear ignores gamepad confirm at 0.4s")
+		await _frames(20)
+		GameState.score = 1234
+		await _tap_joy(button)
+		var victory := await _wait_scene("victory")
+		if victory == null:
+			return
+		await _check_guard_mute("Victory")
+		await _tap_joy(button)
+		await _frames(3)
+		check(get_tree().current_scene == victory and GameState.score == 1234, "G9 Victory ignores gamepad confirm right after stage_clear")
+		await _frames(13)
+		await _tap_joy(button)
+		await _frames(3)
+		check(get_tree().current_scene == victory, "G9 Victory ignores gamepad confirm at 0.4s")
+		await _frames(40)
+		await _tap_joy(button)
+		if await _wait_scene("stage_intro") == null:
+			return
+		check(GameState.stage == 1 and GameState.score == 0, "G8 victory restart resets state")

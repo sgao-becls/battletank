@@ -8,9 +8,11 @@ const ROWS: Array[Dictionary] = [
 ]
 
 var continue_button: Button
+var _accept_guard: SceneTreeTimer
 
 func _ready() -> void:
 	Sfx.play(&"stage_clear")
+	_accept_guard = get_tree().create_timer(0.5)
 	var font := GameState.ui_font()
 
 	var bg := ColorRect.new()
@@ -79,6 +81,10 @@ func _ready() -> void:
 	vbox.add_child(continue_button)
 
 	continue_button.grab_focus()
+
+func _input(event: InputEvent) -> void:
+	if event is InputEventJoypadButton and event.is_action("ui_accept") and _accept_guard.time_left > 0.0:
+		get_viewport().set_input_as_handled()
 
 func _on_continue_pressed() -> void:
 	get_tree().change_scene_to_file(advance_stage_target())

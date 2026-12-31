@@ -2,9 +2,11 @@ extends Control
 
 var restart_button: Button
 var title_button: Button
+var _accept_guard: SceneTreeTimer
 
 func _ready() -> void:
 	Sfx.play(&"game_over")
+	_accept_guard = get_tree().create_timer(0.5)
 	var font := GameState.ui_font()
 
 	var bg := ColorRect.new()
@@ -61,7 +63,7 @@ func _ready() -> void:
 	restart_button.grab_focus()
 
 func _input(event: InputEvent) -> void:
-	if event.is_echo():
+	if event.is_echo() or ((event is InputEventJoypadButton or event is InputEventJoypadMotion) and not event.is_action("mute") and _accept_guard.time_left > 0.0):
 		get_viewport().set_input_as_handled()
 
 func _on_restart_pressed() -> void:

@@ -48,7 +48,7 @@ func _ready() -> void:
 	vbox.add_child(start_button)
 
 	var help_lbl := Label.new()
-	help_lbl.text = "WASD / 方向键：移动    K：射击\nP / Esc：暂停    M：静音"
+	help_lbl.text = "WASD / 方向键：移动    K：射击\nP / Esc：暂停    M：静音\n\n手柄　十字键 / 左摇杆：移动    ✕ / A：射击、确认\nOptions / Start：暂停、确认    Share / Create / Back / Select：静音"
 	help_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	help_lbl.add_theme_font_override("font", font)
 	help_lbl.add_theme_font_size_override("font_size", 20)

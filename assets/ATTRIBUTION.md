@@ -9,6 +9,8 @@
 | `tanks/tank_green.png` | Kenney | https://opengameart.org/content/top-down-tanks-redux | https://creativecommons.org/publicdomain/zero/1.0/ | 是 (放大1.3倍并居中放入64×64画布) |
 | `tanks/tank_red.png` | Kenney | https://opengameart.org/content/top-down-tanks-redux | https://creativecommons.org/publicdomain/zero/1.0/ | 是 (放大1.3倍并居中放入64×64画布) |
 | `tanks/tank_darkLarge.png` | Kenney | https://opengameart.org/content/top-down-tanks-redux | https://creativecommons.org/publicdomain/zero/1.0/ | 是 (1.0倍居中放入64×64画布) |
+| `tanks/tank_sand.png` | Kenney | https://opengameart.org/content/top-down-tanks-redux | https://creativecommons.org/publicdomain/zero/1.0/ | 是 (`PNG/Default size/tank_sand.png` 放大约1.3倍并居中放入64×64画布) |
+| `tanks/tank_boss.png` | Kenney | https://opengameart.org/content/top-down-tanks-redux | https://creativecommons.org/publicdomain/zero/1.0/ | 是 (`PNG/Retina/tank_bigRed.png` 放大至128×128画布) |
 | `tanks/bullet_blue.png` | Kenney | https://opengameart.org/content/top-down-tanks-redux | https://creativecommons.org/publicdomain/zero/1.0/ | 否 (`bulletBlue1_outline.png`) |
 | `tanks/bullet_red.png` | Kenney | https://opengameart.org/content/top-down-tanks-redux | https://creativecommons.org/publicdomain/zero/1.0/ | 否 (`bulletRed1_outline.png`) |
 | `terrain/sand.png` | Kenney | https://opengameart.org/content/top-down-tanks-redux | https://creativecommons.org/publicdomain/zero/1.0/ | 否 (`tileSand1.png`) |

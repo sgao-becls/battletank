@@ -2,14 +2,20 @@ class_name Tank
 extends Node2D
 
 const SIZE := 64.0
+const BOSS_SIZE := 128.0
+const GLOW_TIME := 0.6
+const PLAYER_TEXTURES: Array[String] = ["res://assets/tanks/tank_blue.png", "res://assets/tanks/tank_sand.png"]
 const ENEMY_STATS := {
 	"basic": {"tex": "res://assets/tanks/tank_dark.png", "speed": 100.0, "bullet_speed": 300.0, "hp": 1, "score": 100},
 	"fast": {"tex": "res://assets/tanks/tank_green.png", "speed": 180.0, "bullet_speed": 300.0, "hp": 1, "score": 200},
 	"power": {"tex": "res://assets/tanks/tank_red.png", "speed": 110.0, "bullet_speed": 480.0, "hp": 1, "score": 300},
 	"armor": {"tex": "res://assets/tanks/tank_darkLarge.png", "speed": 100.0, "bullet_speed": 300.0, "hp": 4, "score": 400},
+	"boss": {"tex": "res://assets/tanks/tank_boss.png", "speed": 40.0, "bullet_speed": 300.0, "hp": 0, "score": 2000},
 }
 
 var is_player := false
+var player_index := -1
+var size := SIZE
 var enemy_type := "basic"
 var dir := Vector2i.UP
 var speed := 160.0
@@ -19,8 +25,8 @@ var score_value := 0
 var shield := 0
 var shield_flash_timer := 0.0
 var invincible_timer := 0.0
-var drop_item := ""
-var dropped := false
+var glow_timer := 0.0
+var hold_timer := 0.0
 var flash_time := 0.0
 var slide_timer := 0.0
 var slide_dir := Vector2i.ZERO
@@ -29,22 +35,23 @@ var ai_fire_timer := 0.0
 
 var _tex: Texture2D
 
-func setup_player(pos: Vector2) -> void:
+func setup_player(pos: Vector2, index: int, p_speed: float) -> void:
 	is_player = true
+	player_index = index
 	enemy_type = ""
 	position = pos
 	dir = Vector2i.UP
-	speed = 160.0
+	speed = p_speed
 	hp = 1
 	score_value = 0
-	shield = 0
+	shield = 1
 	invincible_timer = 3.0
 	slide_timer = 0.0
 	slide_dir = Vector2i.ZERO
-	_tex = load("res://assets/tanks/tank_blue.png")
+	_tex = load(PLAYER_TEXTURES[index])
 	queue_redraw()
 
-func setup_enemy(p_type: String, pos: Vector2, p_shield: int, p_drop: String, rng: RandomNumberGenerator) -> void:
+func setup_enemy(p_type: String, pos: Vector2, p_shield: int, rng: RandomNumberGenerator) -> void:
 	is_player = false
 	enemy_type = p_type
 	position = pos
@@ -55,18 +62,24 @@ func setup_enemy(p_type: String, pos: Vector2, p_shield: int, p_drop: String, rn
 	hp = cfg["hp"]
 	score_value = cfg["score"]
 	shield = p_shield
-	drop_item = p_drop
-	dropped = false
 	ai_turn_timer = rng.randf_range(0.6, 1.8)
 	ai_fire_timer = rng.randf_range(0.8, 2.0)
 	_tex = load(cfg["tex"])
 	queue_redraw()
 
+func setup_boss(pos: Vector2, armor: int, rng: RandomNumberGenerator) -> void:
+	setup_enemy("boss", pos, 0, rng)
+	size = BOSS_SIZE
+	hp = armor
+
+func is_boss() -> bool:
+	return enemy_type == "boss"
+
 func get_rect() -> Rect2:
-	return Rect2(position, Vector2(SIZE, SIZE))
+	return Rect2(position, Vector2(size, size))
 
 func get_center() -> Vector2:
-	return position + Vector2(SIZE * 0.5, SIZE * 0.5)
+	return position + Vector2(size * 0.5, size * 0.5)
 
 func _dir_angle() -> float:
 	if dir == Vector2i.UP:
@@ -78,9 +91,8 @@ func _dir_angle() -> float:
 	return 0.0
 
 func _body_modulate() -> Color:
-	if not is_player and drop_item != "" and not dropped:
-		if int(flash_time * 8.0) % 2 == 0:
-			return Color(1.0, 1.0, 1.0, 0.35)
+	if glow_timer > 0.0:
+		return Color(1.0, 0.45, 0.4)
 	if not is_player and enemy_type == "armor":
 		if hp == 3:
 			return Color(1.0, 0.95, 0.55)
@@ -91,11 +103,16 @@ func _body_modulate() -> Color:
 	return Color.WHITE
 
 func _draw() -> void:
-	var center := Vector2(SIZE * 0.5, SIZE * 0.5)
+	var center := Vector2(size * 0.5, size * 0.5)
+	if glow_timer > 0.0:
+		draw_circle(center, 88.0, Color(1.0, 0.1, 0.05, 0.45))
 	if _tex != null:
 		draw_set_transform(center, _dir_angle(), Vector2.ONE)
 		draw_texture(_tex, -_tex.get_size() * 0.5, _body_modulate())
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	if is_player and shield > 0:
+		draw_circle(center, 26.0, Color(0.3, 1.0, 0.45, 0.22))
+		draw_arc(center, 26.0, 0.0, TAU, 32, Color(0.3, 1.0, 0.45, 0.95), 3.0)
 	if is_player and invincible_timer > 0.0:
 		var col := Color(0.4, 0.9, 1.0, 0.9) if int(flash_time * 12.0) % 2 == 0 else Color(1.0, 1.0, 1.0, 0.9)
 		draw_arc(center, 31.0, 0.0, TAU, 32, col, 3.0)

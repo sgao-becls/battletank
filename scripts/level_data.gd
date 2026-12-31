@@ -1,9 +1,10 @@
 class_name LevelData
 
+const STAGE_COUNT := 20
 const VALID_CHARS := ".#@~%-EPB"
 
 static func load_stage(stage: int) -> Dictionary:
-	var s := clampi(stage, 1, 10)
+	var s := clampi(stage, 1, STAGE_COUNT)
 	var map_path := "res://levels/stage_%02d.txt" % s
 	var text := FileAccess.get_file_as_string(map_path)
 	var raw_lines := text.split("\n", false)

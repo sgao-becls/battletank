@@ -4,6 +4,7 @@ extends Node2D
 const SIZE := 8.0
 
 var is_player := false
+var player_index := -1
 var owner_tank: Tank = null
 var group_id := 0
 var dir := Vector2i.UP

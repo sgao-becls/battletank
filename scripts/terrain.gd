@@ -59,7 +59,12 @@ func set_cell(x: int, y: int, ch: String) -> void:
 	cells[y] = row.substr(0, x) + ch + row.substr(x + 1)
 	queue_redraw()
 
+func has_base() -> bool:
+	return base_pos.x >= 0
+
 func get_base_rect() -> Rect2:
+	if not has_base():
+		return Rect2()
 	return Rect2(Vector2(base_pos.x * CELL_SIZE, base_pos.y * CELL_SIZE), Vector2(CELL_SIZE * 2, CELL_SIZE * 2))
 
 func get_base_ring_cells() -> Array[Vector2i]:
@@ -100,6 +105,8 @@ func _draw() -> void:
 				draw_texture_rect_region(_tex_river, dst, src)
 			elif ch == "-":
 				draw_texture_rect_region(_tex_ice, dst, src)
+	if not has_base():
+		return
 	var base_rect := get_base_rect()
 	if base_alive:
 		draw_texture_rect(_tex_base, base_rect, false)

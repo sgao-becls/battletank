@@ -5,6 +5,7 @@ const ROWS: Array[Dictionary] = [
 	{"type": "fast", "name": "快速坦克", "score": 200, "tex": "res://assets/tanks/tank_green.png"},
 	{"type": "power", "name": "强力坦克", "score": 300, "tex": "res://assets/tanks/tank_red.png"},
 	{"type": "armor", "name": "装甲坦克", "score": 400, "tex": "res://assets/tanks/tank_darkLarge.png"},
+	{"type": "boss", "name": "Boss", "score": 2000, "tex": "res://assets/tanks/tank_boss.png"},
 ]
 
 var continue_button: Button
@@ -39,6 +40,8 @@ func _ready() -> void:
 	var stage_total := 0
 	for row in ROWS:
 		var t_type: String = row["type"]
+		if t_type == "boss" and not BossRules.is_boss_stage(GameState.stage):
+			continue
 		var count: int = int(GameState.kills.get(t_type, 0))
 		var unit: int = int(row["score"])
 		var sub := count * unit
@@ -51,7 +54,8 @@ func _ready() -> void:
 
 		var icon := TextureRect.new()
 		icon.texture = load(row["tex"])
-		icon.custom_minimum_size = Vector2(48, 48)
+		icon.custom_minimum_size = Vector2(64, 64)
+		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		icon.flip_v = true
 		hbox.add_child(icon)
@@ -90,7 +94,7 @@ func _on_continue_pressed() -> void:
 	get_tree().change_scene_to_file(advance_stage_target())
 
 func advance_stage_target() -> String:
-	if GameState.stage >= 10:
+	if GameState.stage >= LevelData.STAGE_COUNT:
 		return "res://scenes/victory.tscn"
 	GameState.stage += 1
 	return "res://scenes/stage_intro.tscn"

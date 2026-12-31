@@ -3,9 +3,10 @@ extends Control
 
 var _stage_val: Label
 var _enemies_val: Label
-var _lives_val: Label
-var _stars_val: Label
-var _bullets_val: Label
+var _boss_bar: ProgressBar
+var _lives_vals: Array[Label] = []
+var _stars_vals: Array[Label] = []
+var _bullets_vals: Array[Label] = []
 var _mute_val: Label
 
 func _ready() -> void:
@@ -25,10 +26,17 @@ func _ready() -> void:
 	add_child(vbox)
 
 	_stage_val = _add_stat(vbox, font, "关卡")
-	_enemies_val = _add_stat(vbox, font, "剩余敌军")
-	_lives_val = _add_stat(vbox, font, "生命")
-	_stars_val = _add_stat(vbox, font, "星星")
-	_bullets_val = _add_stat(vbox, font, "每次炮弹")
+	if BossRules.is_boss_stage(GameState.stage):
+		_enemies_val = _add_stat(vbox, font, "Boss 护甲")
+		_boss_bar = _make_boss_bar()
+		_enemies_val.get_parent().add_child(_boss_bar)
+	else:
+		_enemies_val = _add_stat(vbox, font, "剩余敌军")
+	for i in range(GameState.players):
+		var who := "" if GameState.players == 1 else "%dP " % (i + 1)
+		_lives_vals.append(_add_stat(vbox, font, who + "生命"))
+		_stars_vals.append(_add_stat(vbox, font, who + "星星"))
+		_bullets_vals.append(_add_stat(vbox, font, who + "每次炮弹"))
 	_mute_val = _add_stat(vbox, font, "静音")
 
 func _add_stat(parent: VBoxContainer, font: Font, title: String) -> Label:
@@ -51,13 +59,27 @@ func _add_stat(parent: VBoxContainer, font: Font, title: String) -> Label:
 	box.add_child(val_lbl)
 	return val_lbl
 
-func update_hud(stage: int, remaining_enemies: int, lives: int, stars: int) -> void:
+func _make_boss_bar() -> ProgressBar:
+	var bar := ProgressBar.new()
+	bar.show_percentage = false
+	bar.custom_minimum_size = Vector2(132, 14)
+	var fill := StyleBoxFlat.new()
+	fill.bg_color = Color(0.9, 0.2, 0.15)
+	bar.add_theme_stylebox_override("fill", fill)
+	return bar
+
+func update_hud(remaining_enemies: int, boss_hp: int, boss_max_hp: int) -> void:
 	if _stage_val == null:
 		return
-	_stage_val.text = "STAGE %d" % stage
-	_enemies_val.text = str(remaining_enemies)
-	_lives_val.text = str(lives)
-	_stars_val.text = str(stars)
-	_bullets_val.text = str(StarRules.parallel_count(stars))
-	var muted := AudioServer.is_bus_mute(0)
-	_mute_val.text = "开" if muted else "关"
+	_stage_val.text = "STAGE %d" % GameState.stage
+	if _boss_bar != null:
+		_enemies_val.text = str(boss_hp)
+		_boss_bar.max_value = boss_max_hp
+		_boss_bar.value = boss_hp
+	else:
+		_enemies_val.text = str(remaining_enemies)
+	for i in range(_lives_vals.size()):
+		_lives_vals[i].text = str(GameState.lives[i])
+		_stars_vals[i].text = str(GameState.stars[i])
+		_bullets_vals[i].text = str(StarRules.parallel_count(GameState.stars[i]))
+	_mute_val.text = "开" if AudioServer.is_bus_mute(0) else "关"

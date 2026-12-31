@@ -7,8 +7,7 @@
       "type": "basic"
     },
     {
-      "type": "fast",
-      "drop": "star"
+      "type": "fast"
     },
     {
       "type": "basic"
@@ -23,8 +22,7 @@
       "type": "basic"
     },
     {
-      "type": "fast",
-      "drop": "helmet"
+      "type": "fast"
     },
     {
       "type": "basic"
@@ -39,8 +37,7 @@
       "type": "basic"
     },
     {
-      "type": "fast",
-      "drop": "grenade"
+      "type": "fast"
     },
     {
       "type": "basic"
@@ -55,8 +52,7 @@
       "type": "basic"
     },
     {
-      "type": "fast",
-      "drop": "star"
+      "type": "fast"
     },
     {
       "type": "basic"
@@ -73,8 +69,7 @@
       "type": "basic"
     },
     {
-      "type": "fast",
-      "drop": "shovel"
+      "type": "fast"
     },
     {
       "type": "basic"
@@ -89,8 +84,7 @@
       "type": "basic"
     },
     {
-      "type": "basic",
-      "drop": "clock"
+      "type": "basic"
     },
     {
       "type": "fast"
@@ -105,8 +99,7 @@
       "type": "basic"
     },
     {
-      "type": "fast",
-      "drop": "life"
+      "type": "fast"
     },
     {
       "type": "basic"
@@ -121,8 +114,7 @@
       "type": "basic"
     },
     {
-      "type": "basic",
-      "drop": "star"
+      "type": "basic"
     },
     {
       "type": "fast"
@@ -139,8 +131,7 @@
       "type": "fast"
     },
     {
-      "type": "basic",
-      "drop": "star"
+      "type": "basic"
     },
     {
       "type": "basic"
@@ -155,8 +146,7 @@
       "type": "armor"
     },
     {
-      "type": "basic",
-      "drop": "grenade"
+      "type": "basic"
     },
     {
       "type": "fast"
@@ -171,8 +161,7 @@
       "type": "fast"
     },
     {
-      "type": "basic",
-      "drop": "helmet"
+      "type": "basic"
     },
     {
       "type": "basic"
@@ -187,8 +176,7 @@
       "type": "armor"
     },
     {
-      "type": "basic",
-      "drop": "star"
+      "type": "basic"
     },
     {
       "type": "fast"
@@ -205,8 +193,7 @@
       "type": "fast"
     },
     {
-      "type": "basic",
-      "drop": "star"
+      "type": "basic"
     },
     {
       "type": "power"
@@ -221,8 +208,7 @@
       "type": "fast"
     },
     {
-      "type": "basic",
-      "drop": "clock"
+      "type": "basic"
     },
     {
       "type": "basic"
@@ -237,8 +223,7 @@
       "type": "basic"
     },
     {
-      "type": "basic",
-      "drop": "shovel"
+      "type": "basic"
     },
     {
       "type": "fast"
@@ -253,8 +238,7 @@
       "type": "power"
     },
     {
-      "type": "basic",
-      "drop": "grenade"
+      "type": "basic"
     },
     {
       "type": "fast"
@@ -268,65 +252,31 @@
       "type": "basic"
     },
     {
+      "type": "basic"
+    },
+    {
+      "type": "basic"
+    },
+    {
+      "type": "basic"
+    },
+    {
+      "type": "power"
+    },
+    {
+      "type": "power"
+    },
+    {
       "type": "fast"
     },
     {
-      "type": "power",
-      "drop": "star"
-    },
-    {
-      "type": "basic"
-    },
-    {
-      "type": "armor"
-    },
-    {
       "type": "fast"
-    },
-    {
-      "type": "basic"
-    },
-    {
-      "type": "power",
-      "drop": "life"
-    },
-    {
-      "type": "basic"
     },
     {
       "type": "fast"
     },
     {
       "type": "armor"
-    },
-    {
-      "type": "basic"
-    },
-    {
-      "type": "power",
-      "drop": "helmet"
-    },
-    {
-      "type": "basic"
-    },
-    {
-      "type": "fast"
-    },
-    {
-      "type": "basic"
-    },
-    {
-      "type": "armor"
-    },
-    {
-      "type": "power",
-      "drop": "clock"
-    },
-    {
-      "type": "fast"
-    },
-    {
-      "type": "basic"
     }
   ],
   "6": [
@@ -337,8 +287,7 @@
       "type": "fast"
     },
     {
-      "type": "power",
-      "drop": "star"
+      "type": "power"
     },
     {
       "type": "armor"
@@ -353,8 +302,7 @@
       "type": "basic"
     },
     {
-      "type": "power",
-      "drop": "grenade"
+      "type": "power"
     },
     {
       "type": "armor"
@@ -369,8 +317,7 @@
       "type": "power"
     },
     {
-      "type": "armor",
-      "drop": "shovel"
+      "type": "armor"
     },
     {
       "type": "basic"
@@ -385,8 +332,7 @@
       "type": "power"
     },
     {
-      "type": "armor",
-      "drop": "star"
+      "type": "armor"
     },
     {
       "type": "fast"
@@ -403,8 +349,7 @@
       "type": "basic"
     },
     {
-      "type": "armor",
-      "drop": "helmet"
+      "type": "armor"
     },
     {
       "type": "power"
@@ -419,24 +364,10 @@
       "type": "armor"
     },
     {
-      "type": "power",
-      "drop": "star"
+      "type": "power"
     },
     {
       "type": "fast"
-    },
-    {
-      "type": "basic"
-    },
-    {
-      "type": "armor"
-    },
-    {
-      "type": "fast"
-    },
-    {
-      "type": "power",
-      "drop": "clock"
     },
     {
       "type": "basic"
@@ -451,8 +382,19 @@
       "type": "power"
     },
     {
-      "type": "basic",
-      "drop": "grenade"
+      "type": "basic"
+    },
+    {
+      "type": "armor"
+    },
+    {
+      "type": "fast"
+    },
+    {
+      "type": "power"
+    },
+    {
+      "type": "basic"
     },
     {
       "type": "armor"
@@ -469,8 +411,7 @@
       "type": "fast"
     },
     {
-      "type": "power",
-      "drop": "star"
+      "type": "power"
     },
     {
       "type": "basic"
@@ -485,24 +426,10 @@
       "type": "power"
     },
     {
-      "type": "basic",
-      "drop": "life"
+      "type": "basic"
     },
     {
       "type": "armor"
-    },
-    {
-      "type": "fast"
-    },
-    {
-      "type": "power"
-    },
-    {
-      "type": "armor"
-    },
-    {
-      "type": "basic",
-      "drop": "shovel"
     },
     {
       "type": "fast"
@@ -517,8 +444,19 @@
       "type": "basic"
     },
     {
-      "type": "fast",
-      "drop": "star"
+      "type": "fast"
+    },
+    {
+      "type": "power"
+    },
+    {
+      "type": "armor"
+    },
+    {
+      "type": "basic"
+    },
+    {
+      "type": "fast"
     },
     {
       "type": "power"
@@ -535,8 +473,7 @@
       "type": "fast"
     },
     {
-      "type": "power",
-      "drop": "helmet"
+      "type": "power"
     },
     {
       "type": "basic"
@@ -551,8 +488,7 @@
       "type": "power"
     },
     {
-      "type": "armor",
-      "drop": "grenade"
+      "type": "armor"
     },
     {
       "type": "basic"
@@ -567,8 +503,7 @@
       "type": "power"
     },
     {
-      "type": "armor",
-      "drop": "star"
+      "type": "armor"
     },
     {
       "type": "fast"
@@ -583,8 +518,7 @@
       "type": "basic"
     },
     {
-      "type": "fast",
-      "drop": "clock"
+      "type": "fast"
     },
     {
       "type": "power"
@@ -595,14 +529,45 @@
   ],
   "10": [
     {
+      "type": "power"
+    },
+    {
+      "type": "fast"
+    },
+    {
+      "type": "power"
+    },
+    {
+      "type": "basic"
+    },
+    {
+      "type": "armor"
+    },
+    {
+      "type": "fast"
+    },
+    {
+      "type": "fast"
+    },
+    {
+      "type": "power"
+    },
+    {
+      "type": "basic"
+    },
+    {
+      "type": "armor"
+    }
+  ],
+  "11": [
+    {
       "type": "armor"
     },
     {
       "type": "power"
     },
     {
-      "type": "fast",
-      "drop": "star"
+      "type": "fast"
     },
     {
       "type": "armor"
@@ -617,8 +582,7 @@
       "type": "armor"
     },
     {
-      "type": "fast",
-      "drop": "shovel"
+      "type": "fast"
     },
     {
       "type": "power"
@@ -633,8 +597,7 @@
       "type": "power"
     },
     {
-      "type": "fast",
-      "drop": "grenade"
+      "type": "fast"
     },
     {
       "type": "armor"
@@ -649,14 +612,511 @@
       "type": "armor"
     },
     {
-      "type": "fast",
-      "drop": "life"
+      "type": "fast"
     },
     {
       "type": "power"
     },
     {
       "type": "armor"
+    }
+  ],
+  "12": [
+    {
+      "type": "fast"
+    },
+    {
+      "type": "power"
+    },
+    {
+      "type": "armor"
+    },
+    {
+      "type": "armor"
+    },
+    {
+      "type": "basic"
+    },
+    {
+      "type": "power"
+    },
+    {
+      "type": "armor"
+    },
+    {
+      "type": "armor"
+    },
+    {
+      "type": "fast"
+    },
+    {
+      "type": "armor"
+    },
+    {
+      "type": "armor"
+    },
+    {
+      "type": "power"
+    },
+    {
+      "type": "fast"
+    },
+    {
+      "type": "basic"
+    },
+    {
+      "type": "power"
+    },
+    {
+      "type": "fast"
+    },
+    {
+      "type": "armor"
+    },
+    {
+      "type": "armor"
+    },
+    {
+      "type": "power"
+    },
+    {
+      "type": "armor"
+    }
+  ],
+  "13": [
+    {
+      "type": "armor"
+    },
+    {
+      "type": "power"
+    },
+    {
+      "type": "armor"
+    },
+    {
+      "type": "armor"
+    },
+    {
+      "type": "basic"
+    },
+    {
+      "type": "armor"
+    },
+    {
+      "type": "armor"
+    },
+    {
+      "type": "armor"
+    },
+    {
+      "type": "basic"
+    },
+    {
+      "type": "armor"
+    },
+    {
+      "type": "fast"
+    },
+    {
+      "type": "armor"
+    },
+    {
+      "type": "power"
+    },
+    {
+      "type": "fast"
+    },
+    {
+      "type": "armor"
+    },
+    {
+      "type": "fast"
+    },
+    {
+      "type": "power"
+    },
+    {
+      "type": "power"
+    },
+    {
+      "type": "power"
+    },
+    {
+      "type": "power"
+    }
+  ],
+  "14": [
+    {
+      "type": "power"
+    },
+    {
+      "type": "power"
+    },
+    {
+      "type": "armor"
+    },
+    {
+      "type": "armor"
+    },
+    {
+      "type": "fast"
+    },
+    {
+      "type": "basic"
+    },
+    {
+      "type": "armor"
+    },
+    {
+      "type": "power"
+    },
+    {
+      "type": "armor"
+    },
+    {
+      "type": "armor"
+    },
+    {
+      "type": "armor"
+    },
+    {
+      "type": "power"
+    },
+    {
+      "type": "fast"
+    },
+    {
+      "type": "armor"
+    },
+    {
+      "type": "fast"
+    },
+    {
+      "type": "armor"
+    },
+    {
+      "type": "power"
+    },
+    {
+      "type": "power"
+    },
+    {
+      "type": "armor"
+    },
+    {
+      "type": "fast"
+    }
+  ],
+  "15": [
+    {
+      "type": "power"
+    },
+    {
+      "type": "armor"
+    },
+    {
+      "type": "fast"
+    },
+    {
+      "type": "power"
+    },
+    {
+      "type": "armor"
+    },
+    {
+      "type": "power"
+    },
+    {
+      "type": "fast"
+    },
+    {
+      "type": "armor"
+    },
+    {
+      "type": "basic"
+    },
+    {
+      "type": "fast"
+    }
+  ],
+  "16": [
+    {
+      "type": "fast"
+    },
+    {
+      "type": "armor"
+    },
+    {
+      "type": "armor"
+    },
+    {
+      "type": "armor"
+    },
+    {
+      "type": "power"
+    },
+    {
+      "type": "fast"
+    },
+    {
+      "type": "armor"
+    },
+    {
+      "type": "power"
+    },
+    {
+      "type": "armor"
+    },
+    {
+      "type": "fast"
+    },
+    {
+      "type": "armor"
+    },
+    {
+      "type": "power"
+    },
+    {
+      "type": "basic"
+    },
+    {
+      "type": "power"
+    },
+    {
+      "type": "fast"
+    },
+    {
+      "type": "armor"
+    },
+    {
+      "type": "power"
+    },
+    {
+      "type": "armor"
+    },
+    {
+      "type": "armor"
+    },
+    {
+      "type": "armor"
+    }
+  ],
+  "17": [
+    {
+      "type": "power"
+    },
+    {
+      "type": "power"
+    },
+    {
+      "type": "armor"
+    },
+    {
+      "type": "armor"
+    },
+    {
+      "type": "power"
+    },
+    {
+      "type": "fast"
+    },
+    {
+      "type": "armor"
+    },
+    {
+      "type": "basic"
+    },
+    {
+      "type": "fast"
+    },
+    {
+      "type": "power"
+    },
+    {
+      "type": "power"
+    },
+    {
+      "type": "armor"
+    },
+    {
+      "type": "armor"
+    },
+    {
+      "type": "armor"
+    },
+    {
+      "type": "fast"
+    },
+    {
+      "type": "armor"
+    },
+    {
+      "type": "armor"
+    },
+    {
+      "type": "power"
+    },
+    {
+      "type": "armor"
+    },
+    {
+      "type": "armor"
+    }
+  ],
+  "18": [
+    {
+      "type": "power"
+    },
+    {
+      "type": "armor"
+    },
+    {
+      "type": "armor"
+    },
+    {
+      "type": "fast"
+    },
+    {
+      "type": "power"
+    },
+    {
+      "type": "fast"
+    },
+    {
+      "type": "armor"
+    },
+    {
+      "type": "power"
+    },
+    {
+      "type": "power"
+    },
+    {
+      "type": "armor"
+    },
+    {
+      "type": "fast"
+    },
+    {
+      "type": "armor"
+    },
+    {
+      "type": "armor"
+    },
+    {
+      "type": "armor"
+    },
+    {
+      "type": "armor"
+    },
+    {
+      "type": "power"
+    },
+    {
+      "type": "armor"
+    },
+    {
+      "type": "armor"
+    },
+    {
+      "type": "fast"
+    },
+    {
+      "type": "power"
+    }
+  ],
+  "19": [
+    {
+      "type": "armor"
+    },
+    {
+      "type": "power"
+    },
+    {
+      "type": "fast"
+    },
+    {
+      "type": "armor"
+    },
+    {
+      "type": "armor"
+    },
+    {
+      "type": "armor"
+    },
+    {
+      "type": "armor"
+    },
+    {
+      "type": "armor"
+    },
+    {
+      "type": "armor"
+    },
+    {
+      "type": "fast"
+    },
+    {
+      "type": "armor"
+    },
+    {
+      "type": "power"
+    },
+    {
+      "type": "power"
+    },
+    {
+      "type": "power"
+    },
+    {
+      "type": "armor"
+    },
+    {
+      "type": "power"
+    },
+    {
+      "type": "armor"
+    },
+    {
+      "type": "power"
+    },
+    {
+      "type": "armor"
+    },
+    {
+      "type": "fast"
+    }
+  ],
+  "20": [
+    {
+      "type": "power"
+    },
+    {
+      "type": "power"
+    },
+    {
+      "type": "basic"
+    },
+    {
+      "type": "armor"
+    },
+    {
+      "type": "armor"
+    },
+    {
+      "type": "armor"
+    },
+    {
+      "type": "armor"
+    },
+    {
+      "type": "fast"
+    },
+    {
+      "type": "power"
+    },
+    {
+      "type": "fast"
     }
   ]
 }

@@ -3,7 +3,7 @@ extends Node2D
 
 const SIZE := 64.0
 const BOSS_SIZE := 128.0
-const GLOW_TIME := 0.6
+const BOAT_HULL: PackedVector2Array = [Vector2(-30, -31), Vector2(30, -31), Vector2(30, 14), Vector2(0, 38), Vector2(-30, 14), Vector2(-30, -31)]
 const PLAYER_TEXTURES: Array[String] = ["res://assets/tanks/tank_blue.png", "res://assets/tanks/tank_sand.png"]
 const ENEMY_STATS := {
 	"basic": {"tex": "res://assets/tanks/tank_dark.png", "speed": 100.0, "bullet_speed": 300.0, "hp": 1, "score": 100},
@@ -21,12 +21,16 @@ var dir := Vector2i.UP
 var speed := 160.0
 var bullet_speed := 360.0
 var hp := 1
+var max_hp := 1
 var score_value := 0
 var shield := 0
-var shield_flash_timer := 0.0
 var invincible_timer := 0.0
-var glow_timer := 0.0
+var hedgehog_timer := 0.0
+var spike_timers: Array[float] = [0.0, 0.0]
+var volley := 0
 var hold_timer := 0.0
+var travel := INF
+var detour_target := Vector2.INF
 var flash_time := 0.0
 var slide_timer := 0.0
 var slide_dir := Vector2i.ZERO
@@ -51,7 +55,7 @@ func setup_player(pos: Vector2, index: int, p_speed: float) -> void:
 	_tex = load(PLAYER_TEXTURES[index])
 	queue_redraw()
 
-func setup_enemy(p_type: String, pos: Vector2, p_shield: int, rng: RandomNumberGenerator) -> void:
+func setup_enemy(p_type: String, pos: Vector2, bonus_hp: int, rng: RandomNumberGenerator) -> void:
 	is_player = false
 	enemy_type = p_type
 	position = pos
@@ -59,9 +63,9 @@ func setup_enemy(p_type: String, pos: Vector2, p_shield: int, rng: RandomNumberG
 	var cfg: Dictionary = ENEMY_STATS.get(p_type, ENEMY_STATS["basic"])
 	speed = cfg["speed"]
 	bullet_speed = cfg["bullet_speed"]
-	hp = cfg["hp"]
+	hp = cfg["hp"] + bonus_hp
+	max_hp = hp
 	score_value = cfg["score"]
-	shield = p_shield
 	ai_turn_timer = rng.randf_range(0.6, 1.8)
 	ai_fire_timer = rng.randf_range(0.8, 2.0)
 	_tex = load(cfg["tex"])
@@ -74,6 +78,9 @@ func setup_boss(pos: Vector2, armor: int, rng: RandomNumberGenerator) -> void:
 
 func is_boss() -> bool:
 	return enemy_type == "boss"
+
+func is_charging() -> bool:
+	return volley >= BossRules.CRIT_COUNT
 
 func get_rect() -> Rect2:
 	return Rect2(position, Vector2(size, size))
@@ -91,7 +98,7 @@ func _dir_angle() -> float:
 	return 0.0
 
 func _body_modulate() -> Color:
-	if glow_timer > 0.0:
+	if is_charging():
 		return Color(1.0, 0.45, 0.4)
 	if not is_player and enemy_type == "armor":
 		if hp == 3:
@@ -104,10 +111,14 @@ func _body_modulate() -> Color:
 
 func _draw() -> void:
 	var center := Vector2(size * 0.5, size * 0.5)
-	if glow_timer > 0.0:
+	if is_charging():
 		draw_circle(center, 88.0, Color(1.0, 0.1, 0.05, 0.45))
 	if _tex != null:
 		draw_set_transform(center, _dir_angle(), Vector2.ONE)
+		if is_player and GameState.boat[player_index]:
+			draw_colored_polygon(BOAT_HULL, Color(0.5, 0.29, 0.12))
+			draw_polyline(BOAT_HULL, Color(0.97, 0.9, 0.75), 3.0)
+			draw_set_transform(center, _dir_angle(), Vector2(0.7, 0.7))
 		draw_texture(_tex, -_tex.get_size() * 0.5, _body_modulate())
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	if is_player and shield > 0:
@@ -116,20 +127,18 @@ func _draw() -> void:
 	if is_player and invincible_timer > 0.0:
 		var col := Color(0.4, 0.9, 1.0, 0.9) if int(flash_time * 12.0) % 2 == 0 else Color(1.0, 1.0, 1.0, 0.9)
 		draw_arc(center, 31.0, 0.0, TAU, 32, col, 3.0)
-	if not is_player and (shield > 0 or shield_flash_timer > 0.0):
-		var seg_count := 10
-		var gap := 0.12
-		var seg_arc := TAU / float(seg_count) - gap
-		var lit_col := Color.WHITE if shield_flash_timer > 0.0 else Color(0.25, 0.85, 1.0, 0.95)
-		var dim_col := Color(0.2, 0.25, 0.3, 0.45)
-		var lit_count := maxi(shield, 1) if shield_flash_timer > 0.0 else shield
-		for i in range(seg_count):
-			var start_a := -PI * 0.5 + float(i) * (TAU / float(seg_count)) + gap * 0.5
-			var col := lit_col if i < lit_count else dim_col
-			draw_arc(center, 30.0, start_a, start_a + seg_arc, 8, col, 3.0)
-		if shield > 0:
-			var font := GameState.ui_font()
-			var txt := str(shield)
-			var txt_pos := Vector2(46.0, 14.0)
-			draw_string_outline(font, txt_pos, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, 3, Color(0.0, 0.0, 0.0, 0.9))
-			draw_string(font, txt_pos, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(1.0, 0.95, 0.3))
+	if hedgehog_timer > 0.0:
+		for i in range(12):
+			var a := float(i) * TAU / 12.0
+			draw_colored_polygon(PackedVector2Array([
+				center + Vector2.from_angle(a - 0.16) * 28.0,
+				center + Vector2.from_angle(a) * 38.0,
+				center + Vector2.from_angle(a + 0.16) * 28.0,
+			]), Color(0.95, 0.9, 1.0))
+	if not is_player and not is_boss():
+		draw_rect(Rect2(2.0, 2.0, 42.0, 7.0), Color(0.0, 0.0, 0.0, 0.8))
+		draw_rect(Rect2(3.0, 3.0, 40.0 * float(hp) / float(max_hp), 5.0), Color(0.95, 0.25, 0.2))
+		var font := GameState.ui_font()
+		var txt_pos := Vector2(45.0, 15.0)
+		draw_string_outline(font, txt_pos, str(hp), HORIZONTAL_ALIGNMENT_LEFT, -1, 16, 6, Color(0.0, 0.0, 0.0, 0.9))
+		draw_string(font, txt_pos, str(hp), HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(1.0, 0.95, 0.3))

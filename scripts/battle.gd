@@ -11,6 +11,9 @@ const BOSS_SPAWN := Vector2i(11, 0)
 const BOSS_MAX_BOTTOM := 768.0
 const BOSS_BARREL_OFFSET := 28.0
 const BOSS_FIRE_HOLD := 0.4
+const BOSS_LEG_CELLS := 3
+const SPIKE_REACH := 6.0
+const SPIKE_INTERVAL := 0.5
 
 signal finished(outcome: Outcome)
 
@@ -159,6 +162,9 @@ func load_stage(stage_num: int) -> void:
 		inputs.append(PlayerInput.new(PlayerInput.prefix_for(i, GameState.players)))
 		if GameState.lives[i] > 0:
 			_spawn_player(i)
+			if GameState.start_hedgehog:
+				apply_item("hedgehog", i)
+	GameState.start_hedgehog = false
 	boss = null
 	boss_max_hp = 0
 	if BossRules.is_boss_stage(stage_num):
@@ -174,7 +180,7 @@ func _spawn_player(index: int) -> void:
 	players[index] = t
 
 func _spawn_boss(stage_num: int) -> void:
-	boss_max_hp = GameState.forced_boss_hp if GameState.forced_boss_hp > 0 else BossRules.armor(stage_num)
+	boss_max_hp = GameState.forced_boss_hp if GameState.forced_boss_hp > 0 else BossRules.armor(stage_num, GameState.settings["boss_hp_percent"])
 	boss = Tank.new()
 	boss.setup_boss(Vector2(BOSS_SPAWN * Terrain.CELL_SIZE), boss_max_hp, rng)
 	_tanks_layer.add_child(boss)
@@ -203,6 +209,7 @@ func _physics_process(delta: float) -> void:
 		if t != null:
 			_step_player(t, delta)
 	_step_enemies(delta)
+	_step_spikes()
 	_step_spawn()
 	_step_bullets(delta)
 	_step_items()
@@ -234,10 +241,9 @@ func _step_timers(delta: float) -> void:
 		t.flash_time += delta
 		if t.invincible_timer > 0.0:
 			t.invincible_timer = maxf(0.0, t.invincible_timer - delta)
-		if t.glow_timer > 0.0:
-			t.glow_timer = maxf(0.0, t.glow_timer - delta)
-		if t.shield_flash_timer > 0.0:
-			t.shield_flash_timer = maxf(0.0, t.shield_flash_timer - delta)
+		t.hedgehog_timer = maxf(0.0, t.hedgehog_timer - delta)
+		for i in range(t.spike_timers.size()):
+			t.spike_timers[i] = maxf(0.0, t.spike_timers[i] - delta)
 		t.queue_redraw()
 
 	for it in items:
@@ -303,35 +309,94 @@ func _step_enemies(delta: float) -> void:
 			t.ai_fire_timer = rng.randf_range(0.8, 2.0)
 
 func _step_boss(delta: float) -> void:
-	boss.ai_fire_timer -= delta
-	if boss.ai_fire_timer <= 0.0:
-		boss.ai_fire_timer = rng.randf_range(2.0, 3.0)
-		move_tank(boss, _dir_to_target(boss), 0.0)
-		_fire_boss(BossRules.roll_barrel_count(rng))
-		boss.hold_timer = BOSS_FIRE_HOLD
-	if boss.hold_timer > 0.0:
+	if boss.volley == 0:
 		boss.hold_timer -= delta
-		_crush_bricks(boss.get_rect())
-		return
-	var desired_dir := boss.dir
-	boss.ai_turn_timer -= delta
-	if boss.ai_turn_timer <= 0.0:
-		desired_dir = _pick_enemy_dir(boss)
-		boss.ai_turn_timer = rng.randf_range(1.0, 2.5)
-	if not move_tank(boss, desired_dir, delta):
-		boss.ai_turn_timer = rng.randf_range(1.0, 2.5)
-		move_tank(boss, _pick_enemy_dir(boss), 0.0)
+		if boss.hold_timer <= 0.0:
+			_aim_boss()
+			boss.volley = BossRules.roll_barrel_count(rng)
+			boss.ai_fire_timer = BossRules.AIM_TIME
+	else:
+		if boss.travel > 0.0:
+			move_tank(boss, boss.dir, delta)
+			boss.travel -= boss.speed * delta
+		boss.ai_fire_timer -= delta
+		if boss.ai_fire_timer <= 0.0:
+			_fire_boss(boss.volley)
+			boss.volley = 0
+			boss.hold_timer = BOSS_FIRE_HOLD
 	_crush_bricks(boss.get_rect())
 
+func _aim_boss() -> void:
+	var start := Vector2i((boss.position / Terrain.CELL_SIZE).round())
+	var dirs: Array[Vector2i] = [_dir_to_target(boss)]
+	for d: Vector2i in [Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP]:
+		if d != dirs[0]:
+			dirs.append(d)
+	var target := _target_center(boss)
+	if boss.detour_target.distance_to(target) > Tank.SIZE:
+		var stuck := boss.dir == dirs[0] and _is_blocked(boss, boss.position, boss.position + Vector2(dirs[0]) * 2.0)
+		boss.detour_target = target if stuck else Vector2.INF
+	var first_stop := {start: start}
+	var queue: Array[Vector2i] = [start]
+	while not queue.is_empty():
+		var cell: Vector2i = queue.pop_front()
+		for d in dirs:
+			if _boss_can_hit(cell, d):
+				var step: Vector2i = first_stop[cell] - start
+				if step == Vector2i.ZERO:
+					boss.detour_target = Vector2.INF
+				var turn := d if step == Vector2i.ZERO else step.sign()
+				boss.travel = INF if step == Vector2i.ZERO else (Vector2(first_stop[cell] * Terrain.CELL_SIZE) - boss.position).dot(Vector2(turn))
+				move_tank(boss, turn, 0.0)
+				return
+		if boss.detour_target == Vector2.INF:
+			break
+		for d in dirs:
+			for n in range(1, BOSS_LEG_CELLS + 1):
+				var next := cell + d * n
+				if not _boss_fits(next):
+					break
+				if not first_stop.has(next):
+					first_stop[next] = next if cell == start else first_stop[cell]
+					queue.append(next)
+	boss.travel = INF
+	move_tank(boss, dirs[0], 0.0)
+
+func _boss_fits(cell: Vector2i) -> bool:
+	var rect := Rect2(cell * Terrain.CELL_SIZE, Vector2(boss.size, boss.size))
+	return Rect2(0.0, 0.0, PLAYFIELD, BOSS_MAX_BOTTOM).encloses(rect) and not _touches(rect, "@~") and not players.any(func(p: Tank) -> bool: return p != null and rect.intersects(p.get_rect()))
+
+func _boss_can_hit(cell: Vector2i, dir: Vector2i) -> bool:
+	var center := Vector2(cell * Terrain.CELL_SIZE) + Vector2(boss.size, boss.size) * 0.5
+	var diff := _target_center(boss) - center
+	if diff.dot(Vector2(dir)) <= 0.0:
+		return false
+	var side := Vector2(absi(dir.y), absi(dir.x))
+	for barrel: float in [-BOSS_BARREL_OFFSET, BOSS_BARREL_OFFSET]:
+		var from := center + side * barrel
+		var lane := Rect2(from, Vector2(dir) * diff.dot(Vector2(dir))).abs().grow_individual(side.x * 10.0, side.y * 10.0, side.x * 10.0, side.y * 10.0)
+		if absf(diff.dot(side) - barrel) < 10.0 + Tank.SIZE * 0.5 and not _touches(lane, "@"):
+			return true
+	return false
+
+func _step_spikes() -> void:
+	for p in players:
+		if p == null or p.hedgehog_timer <= 0.0:
+			continue
+		var reach := p.get_rect().grow(SPIKE_REACH)
+		for t: Tank in tanks.duplicate():
+			if not t.is_player and is_zero_approx(t.spike_timers[p.player_index]) and reach.intersects(t.get_rect()):
+				t.spike_timers[p.player_index] = SPIKE_INTERVAL
+				hit_enemy(t)
+
 func _fire_boss(per_barrel: int) -> void:
-	boss.glow_timer = Tank.GLOW_TIME if per_barrel >= 2 else 0.0
 	var perp := Vector2(absi(boss.dir.y), absi(boss.dir.x))
 	var front := boss.get_center() + Vector2(boss.dir) * (boss.size * 0.5 - Bullet.SIZE) - Vector2(Bullet.SIZE * 0.5, Bullet.SIZE * 0.5)
 	for barrel: float in [-BOSS_BARREL_OFFSET, BOSS_BARREL_OFFSET]:
 		for i in range(per_barrel):
 			var offset := barrel + (float(i) - float(per_barrel - 1) / 2.0) * 12.0
 			var b := Bullet.new()
-			b.setup(false, boss, 0, front + perp * offset, boss.dir, boss.bullet_speed, false)
+			b.setup(false, boss, 0, front + perp * offset, boss.dir, boss.bullet_speed)
 			_bullets_layer.add_child(b)
 			bullets.append(b)
 	Sfx.play(&"fire")
@@ -347,7 +412,7 @@ func _crush_bricks(rect: Rect2) -> void:
 	if crushed:
 		Sfx.play(&"wall_hit")
 
-func _dir_to_target(enemy: Tank) -> Vector2i:
+func _target_center(enemy: Tank) -> Vector2:
 	var target := terrain.get_base_rect().get_center()
 	if not terrain.has_base():
 		var best := INF
@@ -355,7 +420,10 @@ func _dir_to_target(enemy: Tank) -> Vector2i:
 			if p != null and p.get_center().distance_to(enemy.get_center()) < best:
 				best = p.get_center().distance_to(enemy.get_center())
 				target = p.get_center()
-	var diff := target - enemy.get_center()
+	return target
+
+func _dir_to_target(enemy: Tank) -> Vector2i:
+	var diff := _target_center(enemy) - enemy.get_center()
 	if absf(diff.x) > absf(diff.y):
 		return Vector2i.RIGHT if diff.x > 0.0 else Vector2i.LEFT
 	return Vector2i.DOWN if diff.y > 0.0 else Vector2i.UP
@@ -376,7 +444,7 @@ func _fire_enemy(enemy: Tank) -> void:
 	var center := enemy.get_center()
 	var pos := center + Vector2(enemy.dir) * 24.0 - Vector2(Bullet.SIZE * 0.5, Bullet.SIZE * 0.5)
 	var b := Bullet.new()
-	b.setup(false, enemy, 0, pos, enemy.dir, enemy.bullet_speed, false)
+	b.setup(false, enemy, 0, pos, enemy.dir, enemy.bullet_speed)
 	_bullets_layer.add_child(b)
 	bullets.append(b)
 
@@ -396,9 +464,9 @@ func _step_spawn() -> void:
 			var entry: Dictionary = spawn_queue.pop_front()
 			if boss_max_hp > 0:
 				spawn_queue.append(entry)
-			var shield := GameState.forced_shield if GameState.forced_shield >= 0 else ShieldRules.roll(GameState.stage, rng)
+			var bonus_hp := GameState.forced_enemy_hp if GameState.forced_enemy_hp >= 0 else EnemyHpRules.roll(GameState.stage, GameState.settings["enemy_hp_min"], GameState.settings["enemy_hp_max"], rng)
 			var enemy := Tank.new()
-			enemy.setup_enemy(entry.get("type", "basic"), pos, shield, rng)
+			enemy.setup_enemy(entry.get("type", "basic"), pos, bonus_hp, rng)
 			_tanks_layer.add_child(enemy)
 			tanks.append(enemy)
 			spawn_index = (idx + 1) % enemy_spawns.size()
@@ -442,10 +510,11 @@ func _is_blocked(tank: Tank, old_pos: Vector2, new_pos: Vector2) -> bool:
 	var max_x := clampi(int(floor(new_rect.end.x / float(Terrain.CELL_SIZE))), 0, Terrain.GRID_SIZE - 1)
 	var min_y := clampi(int(floor(new_rect.position.y / float(Terrain.CELL_SIZE))), 0, Terrain.GRID_SIZE - 1)
 	var max_y := clampi(int(floor(new_rect.end.y / float(Terrain.CELL_SIZE))), 0, Terrain.GRID_SIZE - 1)
+	var can_swim := tank.is_player and (GameState.boat[tank.player_index] or _touches(old_rect, "~"))
 	for gy in range(min_y, max_y + 1):
 		for gx in range(min_x, max_x + 1):
 			var ch := terrain.get_cell(gx, gy)
-			if (ch == "#" and not tank.is_boss()) or ch == "@" or ch == "~":
+			if (ch == "#" and not tank.is_boss()) or ch == "@" or (ch == "~" and not can_swim):
 				var cell_rect := Rect2(Vector2(gx * Terrain.CELL_SIZE, gy * Terrain.CELL_SIZE), Vector2(Terrain.CELL_SIZE, Terrain.CELL_SIZE))
 				if new_rect.intersects(cell_rect) and not old_rect.intersects(cell_rect):
 					return true
@@ -461,6 +530,14 @@ func _is_blocked(tank: Tank, old_pos: Vector2, new_pos: Vector2) -> bool:
 		if new_rect.intersects(other_rect) and not old_rect.intersects(other_rect):
 			return true
 
+	return false
+
+func _touches(rect: Rect2, chars: String) -> bool:
+	rect = rect.grow(-0.01)
+	for gy in range(int(rect.position.y / Terrain.CELL_SIZE), int(rect.end.y / Terrain.CELL_SIZE) + 1):
+		for gx in range(int(rect.position.x / Terrain.CELL_SIZE), int(rect.end.x / Terrain.CELL_SIZE) + 1):
+			if terrain.get_cell(gx, gy) != "" and chars.contains(terrain.get_cell(gx, gy)):
+				return true
 	return false
 
 func _rect_hits_any_tank(rect: Rect2) -> bool:
@@ -480,20 +557,19 @@ func try_fire_player(index: int) -> bool:
 	var player := players[index]
 	if player == null:
 		return false
-	if player_group_count(index) >= StarRules.max_groups(GameState.stars[index]):
+	if player_group_count(index) > 0:
 		return false
 	_next_group_id += 1
 	var count := StarRules.parallel_count(GameState.stars[index])
-	var spd := StarRules.bullet_speed(GameState.stars[index])
-	var break_steel := StarRules.can_break_steel(GameState.stars[index])
 	var center := player.get_center()
 	var perp := Vector2(1.0, 0.0) if player.dir.y != 0 else Vector2(0.0, 1.0)
 	for i in range(count):
 		var offset := (float(i) - float(count - 1) / 2.0) * 12.0
 		var pos := center + Vector2(player.dir) * 24.0 + perp * offset - Vector2(Bullet.SIZE * 0.5, Bullet.SIZE * 0.5)
 		var b := Bullet.new()
-		b.setup(true, player, _next_group_id, pos, player.dir, spd, break_steel)
+		b.setup(true, player, _next_group_id, pos, player.dir, StarRules.BULLET_SPEED)
 		b.player_index = index
+		b.pierce = GameState.pierce[index]
 		_bullets_layer.add_child(b)
 		bullets.append(b)
 	Sfx.play(&"fire")
@@ -523,10 +599,14 @@ func _step_bullets(delta: float) -> void:
 			continue
 
 		if terrain.base_alive and rect.intersects(terrain.get_base_rect()):
-			terrain.base_alive = false
-			terrain.queue_redraw()
-			_add_explosion(terrain.get_base_rect().get_center())
-			Sfx.play(&"base_destroyed")
+			GameState.base_hp -= 1
+			if GameState.base_hp <= 0:
+				terrain.base_alive = false
+				terrain.queue_redraw()
+				_add_explosion(terrain.get_base_rect().get_center())
+				Sfx.play(&"base_destroyed")
+			else:
+				Sfx.play(&"armor_hit")
 			_remove_bullet(b)
 			continue
 
@@ -558,19 +638,20 @@ func _check_bullet_walls(b: Bullet, rect: Rect2) -> bool:
 				terrain.set_cell(gx, gy, ".")
 				hit = true
 			elif ch == "@":
-				if b.can_break_steel:
-					terrain.set_cell(gx, gy, ".")
 				hit = true
 	return hit
 
 func _check_bullet_tanks(b: Bullet, rect: Rect2) -> bool:
 	if b.is_player:
-		for t in tanks:
-			if t.is_player:
+		for t: Tank in tanks.duplicate():
+			if t.is_player or t.get_instance_id() in b.hit_ids:
 				continue
 			if rect.intersects(t.get_rect()):
+				var stops := not b.pierce or t.is_boss()
+				b.hit_ids.append(t.get_instance_id())
 				hit_enemy(t)
-				return true
+				if stops:
+					return true
 	else:
 		for p in players:
 			if p != null and rect.intersects(p.get_rect()):
@@ -579,7 +660,7 @@ func _check_bullet_tanks(b: Bullet, rect: Rect2) -> bool:
 	return false
 
 func _maybe_drop_item(enemy: Tank) -> void:
-	var kind := DropRules.roll(rng, boss_max_hp > 0)
+	var kind := DropRules.roll(rng, boss_max_hp > 0, GameState.settings["drop_chance"])
 	if kind == "":
 		return
 	var it := Item.new()
@@ -595,16 +676,15 @@ func _hit_player(player: Tank) -> void:
 		player.invincible_timer = SHIELD_BREAK_INVINCIBLE
 		Sfx.play(&"shield_break")
 		return
+	if GameState.boat[player.player_index]:
+		GameState.boat[player.player_index] = false
+		player.invincible_timer = SHIELD_BREAK_INVINCIBLE
+		Sfx.play(&"shield_break")
+		return
 	_kill_player(player)
 
 func hit_enemy(enemy: Tank) -> void:
 	if not tanks.has(enemy):
-		return
-	if enemy.shield > 0:
-		enemy.shield -= 1
-		enemy.shield_flash_timer = 0.15
-		enemy.queue_redraw()
-		Sfx.play(&"shield_break")
 		return
 	_damage_enemy(enemy, 1)
 
@@ -635,7 +715,9 @@ func _kill_player(player: Tank) -> void:
 	_add_explosion(player.get_center())
 	Sfx.play(&"explode")
 	GameState.lives[index] -= 1
-	GameState.stars[index] = 0
+	GameState.stars[index] = StarRules.after_death(GameState.stars[index])
+	GameState.pierce[index] = false
+	GameState.boat[index] = false
 	tanks.erase(player)
 	player.queue_free()
 	players[index] = null
@@ -658,9 +740,9 @@ func apply_item(kind: String, index: int) -> void:
 			GameState.stars[index] = mini(StarRules.MAX_STARS, GameState.stars[index] + 1)
 		"helmet":
 			if players[index] != null:
-				players[index].invincible_timer = 10.0
+				players[index].invincible_timer = GameState.settings["helmet_time"]
 		"shovel":
-			shovel_timer = 15.0
+			shovel_timer = GameState.settings["shovel_time"]
 			terrain.shovel_flash_brick = false
 			terrain.set_base_ring("@")
 		"grenade":
@@ -670,7 +752,7 @@ func apply_item(kind: String, index: int) -> void:
 				elif not t.is_player:
 					_destroy_enemy(t)
 		"clock":
-			clock_timer = 10.0
+			clock_timer = GameState.settings["clock_time"]
 		"life":
 			for i in range(GameState.players):
 				if GameState.lives[i] <= 0:
@@ -678,6 +760,16 @@ func apply_item(kind: String, index: int) -> void:
 					_spawn_player(i)
 					return
 			GameState.lives[index] += 1
+		"pierce":
+			GameState.pierce[index] = true
+		"repair":
+			if GameState.base_hp < GameState.settings["base_hp"]:
+				GameState.base_hp += 1
+		"hedgehog":
+			if players[index] != null:
+				players[index].hedgehog_timer = GameState.settings["hedgehog_time"]
+		"boat":
+			GameState.boat[index] = true
 
 func _step_outcome(delta: float) -> void:
 	if not terrain.base_alive:
@@ -749,4 +841,4 @@ func _on_draw_effects() -> void:
 
 func _update_hud() -> void:
 	if hud != null:
-		hud.update_hud(spawn_queue.size() + _enemy_count(), boss.hp if boss != null else 0, boss_max_hp)
+		hud.update_hud(spawn_queue.size() + _enemy_count(), boss.hp if boss != null else 0, boss_max_hp, players.map(func(p: Tank) -> float: return 0.0 if p == null else p.hedgehog_timer))

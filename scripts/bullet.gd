@@ -9,18 +9,18 @@ var owner_tank: Tank = null
 var group_id := 0
 var dir := Vector2i.UP
 var speed := 360.0
-var can_break_steel := false
+var pierce := false
+var hit_ids: Array[int] = []
 
 var _tex: Texture2D
 
-func setup(p_is_player: bool, p_owner: Tank, p_group_id: int, pos: Vector2, p_dir: Vector2i, p_speed: float, p_break_steel: bool) -> void:
+func setup(p_is_player: bool, p_owner: Tank, p_group_id: int, pos: Vector2, p_dir: Vector2i, p_speed: float) -> void:
 	is_player = p_is_player
 	owner_tank = p_owner
 	group_id = p_group_id
 	position = pos
 	dir = p_dir
 	speed = p_speed
-	can_break_steel = p_break_steel
 	_tex = load("res://assets/tanks/bullet_blue.png" if is_player else "res://assets/tanks/bullet_red.png")
 	queue_redraw()
 

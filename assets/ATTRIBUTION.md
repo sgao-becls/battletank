@@ -1,6 +1,6 @@
 # 素材授权说明 (ATTRIBUTION)
 
-本目录中全部 PNG 素材均基于 CC0 1.0 通用公共领域奉献协议使用: https://creativecommons.org/publicdomain/zero/1.0/
+除 `items/pierce.png`、`items/repair.png`、`items/hedgehog.png`、`items/boat.png` 是本项目自绘外, 本目录中 PNG 素材均基于 CC0 1.0 通用公共领域奉献协议使用: https://creativecommons.org/publicdomain/zero/1.0/
 
 | 文件 | 作者 | 来源页面 | 协议链接 | 是否修改 |
 |---|---|---|---|---|

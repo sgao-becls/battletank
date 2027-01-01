@@ -5,8 +5,9 @@ var _stage_val: Label
 var _enemies_val: Label
 var _boss_bar: ProgressBar
 var _lives_vals: Array[Label] = []
-var _stars_vals: Array[Label] = []
-var _bullets_vals: Array[Label] = []
+var _level_vals: Array[Label] = []
+var _gear_vals: Array[Label] = []
+var _base_val: Label
 var _mute_val: Label
 
 func _ready() -> void:
@@ -32,11 +33,13 @@ func _ready() -> void:
 		_enemies_val.get_parent().add_child(_boss_bar)
 	else:
 		_enemies_val = _add_stat(vbox, font, "剩余敌军")
+	_base_val = _add_stat(vbox, font, "基地血量")
 	for i in range(GameState.players):
 		var who := "" if GameState.players == 1 else "%dP " % (i + 1)
 		_lives_vals.append(_add_stat(vbox, font, who + "生命"))
-		_stars_vals.append(_add_stat(vbox, font, who + "星星"))
-		_bullets_vals.append(_add_stat(vbox, font, who + "每次炮弹"))
+		_level_vals.append(_add_stat(vbox, font, who + "子弹等级"))
+		_gear_vals.append(_add_stat(vbox, font, who + "装备"))
+		_gear_vals[i].add_theme_font_size_override("font_size", 16)
 	_mute_val = _add_stat(vbox, font, "静音")
 
 func _add_stat(parent: VBoxContainer, font: Font, title: String) -> Label:
@@ -68,7 +71,7 @@ func _make_boss_bar() -> ProgressBar:
 	bar.add_theme_stylebox_override("fill", fill)
 	return bar
 
-func update_hud(remaining_enemies: int, boss_hp: int, boss_max_hp: int) -> void:
+func update_hud(remaining_enemies: int, boss_hp: int, boss_max_hp: int, hedgehog_times: Array) -> void:
 	if _stage_val == null:
 		return
 	_stage_val.text = "STAGE %d" % GameState.stage
@@ -78,8 +81,16 @@ func update_hud(remaining_enemies: int, boss_hp: int, boss_max_hp: int) -> void:
 		_boss_bar.value = boss_hp
 	else:
 		_enemies_val.text = str(remaining_enemies)
+	_base_val.text = str(GameState.base_hp)
 	for i in range(_lives_vals.size()):
 		_lives_vals[i].text = str(GameState.lives[i])
-		_stars_vals[i].text = str(GameState.stars[i])
-		_bullets_vals[i].text = str(StarRules.parallel_count(GameState.stars[i]))
+		_level_vals[i].text = str(StarRules.parallel_count(GameState.stars[i]))
+		var gear := PackedStringArray()
+		if GameState.pierce[i]:
+			gear.append("击穿")
+		if GameState.boat[i]:
+			gear.append("船")
+		if hedgehog_times[i] > 0.0:
+			gear.append("刺猬 %d" % ceili(hedgehog_times[i]))
+		_gear_vals[i].text = "-" if gear.is_empty() else " ".join(gear)
 	_mute_val.text = "开" if AudioServer.is_bus_mute(0) else "关"

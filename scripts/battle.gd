@@ -53,9 +53,23 @@ var released_groups: Dictionary = {}
 var _explosions: Array[Dictionary] = []
 var _exp_textures: Array[Texture2D] = []
 
+var hitstop_timer := 0.0
+var shake_amp := 0.0
+var shake_time := 0.0
+var shake_total := 0.0
+var particles: Array[Dictionary] = []
+var _fx_rng := RandomNumberGenerator.new()
+var _feel_clock := 0.0
+var _stop_started := -1000.0
+var _stop_len := 0.0
+var _queued_fire: Array[bool] = [false, false]
+var _queued_bomb: Array[bool] = [false, false]
+var _flash_overlay: ColorRect
+
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	rng.randomize()
+	_fx_rng.randomize()
 	for i in range(1, 6):
 		_exp_textures.append(load("res://assets/effects/explosion%d.png" % i))
 
@@ -88,7 +102,15 @@ func _ready() -> void:
 	_effects_layer = Node2D.new()
 	_effects_layer.name = "EffectsLayer"
 	_effects_layer.draw.connect(_on_draw_effects)
+	_effects_layer.draw.connect(_on_draw_particles)
 	_world.add_child(_effects_layer)
+
+	_flash_overlay = ColorRect.new()
+	_flash_overlay.name = "FlashOverlay"
+	_flash_overlay.color = Color(1.0, 1.0, 1.0, 0.0)
+	_flash_overlay.size = Vector2(PLAYFIELD, PLAYFIELD)
+	_flash_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_flash_overlay)
 
 	hud = Hud.new()
 	hud.name = "Hud"
@@ -143,6 +165,7 @@ func load_stage(stage_num: int) -> void:
 			it.queue_free()
 	items.clear()
 	_explosions.clear()
+	_clear_feel()
 
 	outcome = Outcome.NONE
 	shovel_timer = 0.0
@@ -201,6 +224,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		var paused := not get_tree().paused
 		get_tree().paused = paused
 		_pause_overlay.visible = paused
+		if paused:
+			_clear_feel()
 		get_viewport().set_input_as_handled()
 		return
 	for input in inputs:
@@ -211,6 +236,15 @@ func _physics_process(delta: float) -> void:
 		_update_hud()
 		return
 	if outcome != Outcome.NONE:
+		_update_hud()
+		return
+
+	_feel_clock += delta
+	_step_feel(delta)
+	if hitstop_timer > 0.0 or (boss_max_hp > 0 and bosses.is_empty()):
+		hitstop_timer = maxf(0.0, hitstop_timer - delta)
+		_queue_presses()
+		_step_outcome(0.0)
 		_update_hud()
 		return
 
@@ -225,6 +259,55 @@ func _physics_process(delta: float) -> void:
 	_step_items()
 	_step_outcome(delta)
 	_update_hud()
+
+func _step_feel(delta: float) -> void:
+	if shake_time > 0.0:
+		shake_time = maxf(0.0, shake_time - delta)
+		_world.position = Vector2(_fx_rng.randf_range(-1.0, 1.0), _fx_rng.randf_range(-1.0, 1.0)) * shake_amp * shake_time / shake_total
+		if shake_time <= 0.0:
+			shake_amp = 0.0
+			_world.position = Vector2.ZERO
+	_flash_overlay.color.a = maxf(0.0, _flash_overlay.color.a - 2.0 * delta)
+	var i := particles.size() - 1
+	while i >= 0:
+		var p := particles[i]
+		p["life"] -= delta
+		p["pos"] += p["vel"] * delta
+		p["vel"] = p["vel"].move_toward(Vector2.ZERO, 600.0 * delta)
+		if p["life"] <= 0.0:
+			particles.remove_at(i)
+		i -= 1
+	_effects_layer.queue_redraw()
+
+func _queue_presses() -> void:
+	for i in range(players.size()):
+		if players[i] != null:
+			_queued_fire[i] = _queued_fire[i] or inputs[i].is_fire_just_pressed()
+			_queued_bomb[i] = _queued_bomb[i] or inputs[i].is_bomb_just_pressed()
+
+func _request_stop(duration: float) -> void:
+	if duration <= 0.0 or (_feel_clock - _stop_started < HitFeel.HITSTOP_GAP and duration <= _stop_len):
+		return
+	_stop_started = _feel_clock
+	_stop_len = duration
+	hitstop_timer = minf(maxf(hitstop_timer, duration), HitFeel.HITSTOP_MAX)
+
+func _request_shake(amp: float, duration: float) -> void:
+	if amp > 0.0 and (shake_time <= 0.0 or amp >= shake_amp * shake_time / shake_total):
+		shake_amp = amp
+		shake_time = duration
+		shake_total = duration
+
+func _clear_feel() -> void:
+	hitstop_timer = 0.0
+	shake_amp = 0.0
+	shake_time = 0.0
+	_world.position = Vector2.ZERO
+	_flash_overlay.color.a = 0.0
+	particles.clear()
+	_queued_fire = [false, false]
+	_queued_bomb = [false, false]
+	_stop_started = -1000.0
 
 func _step_timers(delta: float) -> void:
 	if shovel_timer > 0.0:
@@ -256,6 +339,7 @@ func _step_timers(delta: float) -> void:
 			t.invincible_timer = maxf(0.0, t.invincible_timer - delta)
 		t.hedgehog_timer = maxf(0.0, t.hedgehog_timer - delta)
 		t.super_timer = maxf(0.0, t.super_timer - delta)
+		t.hit_flash = maxf(0.0, t.hit_flash - delta)
 		for i in range(t.spike_timers.size()):
 			t.spike_timers[i] = maxf(0.0, t.spike_timers[i] - delta)
 		t.queue_redraw()
@@ -295,9 +379,11 @@ func _step_player(player: Tank, delta: float) -> void:
 		if not move_tank(player, player.slide_dir, delta):
 			player.slide_timer = 0.0
 
-	if input.is_fire_just_pressed():
+	if input.is_fire_just_pressed() or _queued_fire[player.player_index]:
+		_queued_fire[player.player_index] = false
 		try_fire_player(player.player_index)
-	if input.is_bomb_just_pressed():
+	if input.is_bomb_just_pressed() or _queued_bomb[player.player_index]:
+		_queued_bomb[player.player_index] = false
 		try_bomb(player.player_index)
 
 func _step_enemies(delta: float) -> void:
@@ -617,6 +703,10 @@ func try_bomb(index: int) -> bool:
 		elif not t.is_player:
 			_destroy_enemy(t)
 	Sfx.play(&"explode")
+	var level: int = GameState.settings["hit_feel"]
+	if level > 0:
+		_apply_blast(players[index].get_center(), true, level)
+		_knock_survivors(players[index].get_center())
 	return true
 
 func _remove_bullet(b: Bullet) -> void:
@@ -695,7 +785,7 @@ func _check_bullet_tanks(b: Bullet, rect: Rect2) -> bool:
 				b.hit_ids.append(t.get_instance_id())
 				if b.pierce:
 					released_groups[b.group_id] = true
-				hit_enemy(t, b.damage)
+				hit_enemy(t, b.damage, b.dir, b.damage > 1)
 				if stops:
 					return true
 	else:
@@ -729,18 +819,89 @@ func _hit_player(player: Tank) -> void:
 		return
 	_kill_player(player)
 
-func hit_enemy(enemy: Tank, amount := 1) -> void:
+func hit_enemy(enemy: Tank, amount := 1, hit_dir := Vector2i.ZERO, super_hit := false) -> void:
 	if not tanks.has(enemy):
 		return
-	_damage_enemy(enemy, amount)
+	_damage_enemy(enemy, amount, hit_dir, super_hit)
 
-func _damage_enemy(enemy: Tank, amount: int) -> void:
+func _damage_enemy(enemy: Tank, amount: int, hit_dir := Vector2i.ZERO, super_hit := false) -> void:
 	enemy.hp = maxi(0, enemy.hp - amount)
+	var level: int = GameState.settings["hit_feel"]
+	if level > 0:
+		_apply_hit_feel(enemy, hit_dir, super_hit, level)
 	if enemy.hp > 0:
 		enemy.queue_redraw()
 		Sfx.play(&"armor_hit")
 	else:
 		_destroy_enemy(enemy)
+
+func _apply_hit_feel(enemy: Tank, dir: Vector2i, super_hit: bool, level: int) -> void:
+	var killed := enemy.hp <= 0
+	var kind := HitFeel.kind_of(enemy.is_boss(), killed, enemy.is_boss() and enemy.is_charging(), super_hit)
+	if kind == &"blast":
+		_apply_blast(enemy.get_center(), false, level)
+		return
+	var fx := HitFeel.scaled(kind, level)
+	_spawn_sparks(enemy.get_center() - Vector2(dir) * enemy.size * 0.5, dir, fx["sparks"], fx["big"])
+	_spawn_debris(enemy.get_center(), fx["debris"])
+	_request_stop(fx["stop"])
+	_request_shake(fx["shake"], fx["shake_time"])
+	Sfx.play(fx["sfx"])
+	if killed:
+		return
+	if enemy.hit_flash <= 0.0 and not enemy.is_boss() and dir != Vector2i.ZERO:
+		_knock(enemy, dir)
+	enemy.hit_flash = HitFeel.FLASH_TIME
+
+func _apply_blast(pos: Vector2, screen_flash: bool, level: int) -> void:
+	var fx := HitFeel.scaled(&"blast", level)
+	_add_particle(pos, Vector2.ZERO, 0.35, 0.0, Color.WHITE, true)
+	_spawn_debris(pos, fx["debris"])
+	_request_stop(fx["stop"])
+	_request_shake(fx["shake"], fx["shake_time"])
+	Sfx.play(fx["sfx"])
+	if screen_flash:
+		_flash_overlay.color.a = HitFeel.SCREEN_FLASH[level]
+
+func _knock_survivors(src: Vector2) -> void:
+	for t in tanks:
+		if t.is_player or t.is_boss():
+			continue
+		var diff := t.get_center() - src
+		_knock(t, Vector2i(int(signf(diff.x)), 0) if absf(diff.x) >= absf(diff.y) else Vector2i(0, int(signf(diff.y))))
+
+func _knock(tank: Tank, dir: Vector2i) -> void:
+	var left := _knock_px(tank, dir)
+	while left > 0.0:
+		var step := minf(2.0, left)
+		var next := tank.position + Vector2(dir) * step
+		if _is_blocked(tank, tank.position, next):
+			return
+		tank.position = next
+		left -= step
+
+func _knock_px(tank: Tank, dir: Vector2i) -> float:
+	if (tank.dir.x != 0) == (dir.x != 0):
+		return HitFeel.KNOCK_PX
+	var past_line := fposmod(tank.position.x if dir.x != 0 else tank.position.y, Terrain.CELL_SIZE)
+	if dir.x + dir.y > 0 or is_zero_approx(past_line):
+		return Terrain.CELL_SIZE - past_line
+	return past_line
+
+func _spawn_sparks(origin: Vector2, dir: Vector2i, count: int, big: bool) -> void:
+	for _i in range(count):
+		var angle := _fx_rng.randf_range(-PI, PI) if dir == Vector2i.ZERO else Vector2(-dir).angle() + _fx_rng.randf_range(-PI / 3.0, PI / 3.0)
+		_add_particle(origin, Vector2.from_angle(angle) * _fx_rng.randf_range(160.0, 320.0), _fx_rng.randf_range(0.25, 0.4), 6.0 if big else 3.0, Color(1.0, 0.75, 0.2))
+
+func _spawn_debris(origin: Vector2, count: int) -> void:
+	for i in range(count):
+		_add_particle(origin, Vector2.from_angle(_fx_rng.randf_range(-PI, PI)) * _fx_rng.randf_range(80.0, 240.0), _fx_rng.randf_range(0.4, 0.6), 4.0, Color(0.45, 0.45, 0.45) if i % 2 == 0 else Color(1.0, 0.55, 0.15))
+
+func _add_particle(pos: Vector2, vel: Vector2, life: float, size: float, color: Color, ring := false) -> void:
+	if ring and particles.size() >= HitFeel.MAX_PARTICLES:
+		particles.pop_front()
+	if particles.size() < HitFeel.MAX_PARTICLES:
+		particles.append({"pos": pos, "vel": vel, "life": life, "total": life, "size": size, "color": color, "ring": ring})
 
 func _destroy_enemy(enemy: Tank) -> void:
 	if not tanks.has(enemy):
@@ -828,7 +989,7 @@ func _step_outcome(delta: float) -> void:
 		_finish(Outcome.NO_LIVES)
 		return
 	if boss_max_hp > 0:
-		if bosses.is_empty():
+		if bosses.is_empty() and hitstop_timer <= 0.0:
 			_finish(Outcome.CLEAR)
 		return
 	if spawn_queue.is_empty() and _enemy_count() == 0:
@@ -843,6 +1004,7 @@ func _finish(result: Outcome) -> void:
 	outcome = result
 	get_tree().paused = false
 	_pause_overlay.visible = false
+	_clear_feel()
 	finished.emit(outcome)
 
 func _on_finished(result: Outcome) -> void:
@@ -887,6 +1049,15 @@ func _on_draw_effects() -> void:
 		var tex := _exp_textures[idx]
 		var pos: Vector2 = exp["pos"] - tex.get_size() * 0.5
 		_effects_layer.draw_texture(tex, pos)
+
+func _on_draw_particles() -> void:
+	for p in particles:
+		var ratio: float = p["life"] / p["total"]
+		var color := Color(p["color"], ratio)
+		if p["ring"]:
+			_effects_layer.draw_arc(p["pos"], lerpf(160.0, 10.0, ratio), 0.0, TAU, 48, color, 6.0)
+		else:
+			_effects_layer.draw_rect(Rect2(p["pos"], Vector2.ZERO).grow(p["size"] * 0.5), color)
 
 func _update_hud() -> void:
 	if hud != null:

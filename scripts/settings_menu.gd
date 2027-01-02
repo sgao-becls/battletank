@@ -74,5 +74,7 @@ func _on_reset_pressed() -> void:
 
 func _refresh() -> void:
 	for key: String in sliders:
-		sliders[key].set_value_no_signal(GameState.settings[key])
-		_value_lbls[key].text = "%d%s" % [GameState.settings[key], GameState.SETTINGS[key]["unit"]]
+		var spec: Dictionary = GameState.SETTINGS[key]
+		var value: int = GameState.settings[key]
+		sliders[key].set_value_no_signal(value)
+		_value_lbls[key].text = spec["names"][value] if spec.has("names") else "%d%s" % [value, spec["unit"]]

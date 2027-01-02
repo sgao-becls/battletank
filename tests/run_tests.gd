@@ -25,6 +25,7 @@ func _run_all() -> void:
 	test_new_args_and_pads()
 	test_speed_settings()
 	test_settings_table()
+	test_hit_feel_rules()
 	await test_player_shield()
 	await test_enemy_drops()
 	await test_coop_rules()
@@ -53,6 +54,19 @@ func _run_all() -> void:
 	await test_helmet()
 	await test_bombs()
 	await test_bomb_keys()
+	test_white_silhouette()
+	await test_feel_minion_hit()
+	await test_feel_minion_kill()
+	await test_feel_knock_blocked()
+	await test_feel_boss()
+	await test_feel_bomb()
+	await test_feel_super()
+	await test_feel_off()
+	await test_feel_levels()
+	await test_feel_coop()
+	await test_feel_cleanup()
+	await test_feel_no_pileup()
+	await test_feel_keeps_rules()
 	await test_start_args()
 	await test_player_hud()
 	await test_page_guard()
@@ -238,6 +252,7 @@ func test_all_resources_load() -> void:
 
 func _make_battle(stage_num: int, seed_val: int) -> Node2D:
 	GameState.new_game()
+	GameState.settings["hit_feel"] = 0
 	GameState.stage = stage_num
 	var packed: PackedScene = load("res://scenes/battle.tscn")
 	var b: Node2D = packed.instantiate()
@@ -590,7 +605,8 @@ func test_battle_spawn_shields() -> void:
 func test_sfx_and_mute() -> void:
 	var events: Array[StringName] = [
 		&"fire", &"shield_break", &"armor_hit", &"explode", &"wall_hit",
-		&"pickup", &"base_destroyed", &"stage_start", &"stage_clear", &"game_over", &"victory"
+		&"pickup", &"base_destroyed", &"stage_start", &"stage_clear", &"game_over", &"victory",
+		&"hit_light", &"kill_light", &"hit_boss", &"hit_super", &"kill_heavy", &"blast"
 	]
 	var hashes: Dictionary = {}
 	for ev in events:
@@ -599,8 +615,10 @@ func test_sfx_and_mute() -> void:
 		check(stream != null and stream.format == AudioStreamWAV.FORMAT_16_BITS and stream.mix_rate == 22050 and stream.data.size() > 0, "Sfx stream valid " + String(ev))
 		if stream != null:
 			hashes[hash(stream.data)] = true
+		var played: int = Sfx.play_counts.get(ev, 0)
 		Sfx.play(ev)
-	check(hashes.size() == events.size(), "All 11 Sfx streams are distinct")
+		check(Sfx.play_counts[ev] == played + 1, "Sfx counts " + String(ev))
+	check(hashes.size() == events.size(), "All 17 Sfx streams are distinct")
 
 	var was_muted := AudioServer.is_bus_mute(0)
 	var ev_mute := InputEventAction.new()
@@ -1543,11 +1561,50 @@ func test_settings_table() -> void:
 		"enemy_hp_min": [0, 0, 20, 1], "enemy_hp_max": [10, 0, 20, 1],
 		"super_time": [10, 5, 60, 5], "pierce_time": [20, 5, 60, 5], "clock_time": [10, 5, 60, 5], "shovel_time": [15, 5, 60, 5], "hedgehog_time": [15, 5, 60, 5],
 		"drop_chance": [40, 0, 100, 5], "start_lives": [5, 1, 10, 1], "base_hp": [5, 1, 10, 1], "boss_hp_percent": [100, 10, 200, 10], "speed_level": [3, 1, 7, 1],
+		"hit_feel": [2, 0, 3, 1],
 	}
 	check(GameState.SETTINGS.keys() == expected.keys(), "N6 settings keys")
 	for key: String in expected:
 		var spec: Dictionary = GameState.SETTINGS[key]
 		check([spec["default"], spec["min"], spec["max"], spec["step"]] == expected[key], "N6 default and range of %s" % key)
+	check(GameState.SETTINGS["hit_feel"]["label"] == "打击感", "F1 hit feel label")
+	check(GameState.SETTINGS["hit_feel"]["names"] == ["关", "弱", "中", "强"], "F1 hit feel level names")
+
+func test_hit_feel_rules() -> void:
+	var kinds := [
+		[false, false, false, false, &"minion_hit"],
+		[false, true, false, false, &"minion_kill"],
+		[false, false, false, true, &"super_hit"],
+		[false, true, false, true, &"blast"],
+		[true, false, false, false, &"boss_hit"],
+		[true, false, true, false, &"boss_heavy"],
+		[true, true, false, false, &"boss_heavy"],
+		[true, true, true, false, &"boss_heavy"],
+		[true, false, false, true, &"super_hit"],
+		[true, false, true, true, &"boss_heavy"],
+		[true, true, false, true, &"blast"],
+		[true, true, true, true, &"blast"],
+	]
+	for k: Array in kinds:
+		check(HitFeel.kind_of(k[0], k[1], k[2], k[3]) == k[4], "F11 kind of boss=%s killed=%s crit=%s super=%s" % k.slice(0, 4))
+	var expected := {
+		&"minion_hit": [[0.0, 0.0, 0.0, 3, 0], [0.0, 0.0, 0.0, 6, 0], [0.0, 0.0, 0.0, 9, 0], false, false, &"hit_light"],
+		&"minion_kill": [[0.025, 1.5, 0.15, 0, 7], [0.05, 3.0, 0.15, 0, 14], [0.075, 4.5, 0.15, 0, 21], false, false, &"kill_light"],
+		&"boss_hit": [[0.0, 0.0, 0.0, 5, 0], [0.0, 0.0, 0.0, 10, 0], [0.0, 0.0, 0.0, 15, 0], false, false, &"hit_boss"],
+		&"super_hit": [[0.03, 2.5, 0.2, 7, 0], [0.06, 5.0, 0.2, 14, 0], [0.09, 7.5, 0.2, 21, 0], false, true, &"hit_super"],
+		&"boss_heavy": [[0.06, 4.0, 0.3, 4, 15], [0.12, 8.0, 0.3, 8, 30], [0.18, 12.0, 0.3, 12, 45], false, false, &"kill_heavy"],
+		&"blast": [[0.075, 6.0, 0.4, 0, 12], [0.15, 12.0, 0.4, 0, 24], [0.225, 18.0, 0.4, 0, 36], true, false, &"blast"],
+	}
+	for kind: StringName in expected:
+		var want: Array = expected[kind]
+		check(HitFeel.scaled(kind, 0).is_empty(), "F11 %s is off at level 0" % kind)
+		for level in [1, 2, 3]:
+			var fx := HitFeel.scaled(kind, level)
+			var nums: Array = want[level - 1]
+			check(is_equal_approx(fx["stop"], nums[0]) and is_equal_approx(fx["shake"], nums[1]) and is_equal_approx(fx["shake_time"], nums[2]), "F11 %s stop and shake at level %d, got %s" % [kind, level, fx])
+			check(fx["sparks"] == nums[3] and fx["debris"] == nums[4], "F11 %s particles at level %d, got %s" % [kind, level, fx])
+			check([fx["ring"], fx["big"], fx["sfx"]] == want.slice(3), "F11 %s ring, big sparks and sound at level %d, got %s" % [kind, level, fx])
+	check(HitFeel.SCREEN_FLASH == [0.0, 0.3, 0.6, 0.9], "F11 screen flash grows with level")
 
 func test_player_shield() -> void:
 	var b := _make_battle(1, 401)
@@ -2717,7 +2774,7 @@ func test_player_two_rules() -> void:
 	await _free_coop(b)
 
 func test_settings_effects() -> void:
-	var values := {"enemy_hp_min": 7, "enemy_hp_max": 7, "super_time": 20, "pierce_time": 40, "clock_time": 25, "shovel_time": 30, "hedgehog_time": 35, "drop_chance": 100, "start_lives": 2, "base_hp": 9, "boss_hp_percent": 50, "speed_level": 6}
+	var values := {"enemy_hp_min": 7, "enemy_hp_max": 7, "super_time": 20, "pierce_time": 40, "clock_time": 25, "shovel_time": 30, "hedgehog_time": 35, "drop_chance": 100, "start_lives": 2, "base_hp": 9, "boss_hp_percent": 50, "speed_level": 6, "hit_feel": 3}
 	GameState.set_setting("enemy_hp_max", values["enemy_hp_max"])
 	for key: String in values:
 		GameState.set_setting(key, values[key])
@@ -2806,20 +2863,25 @@ func test_settings_menu() -> void:
 	await _tap_joy(JOY_BUTTON_A)
 	var page: SettingsMenu = title.get_child(title.get_child_count() - 1)
 	var keys: Array = GameState.SETTINGS.keys()
-	check(page.sliders.keys() == keys and keys.size() == 12, "N8 all settings shown")
+	check(page.sliders.keys() == keys and keys.size() == 13, "N8 all settings shown")
 	check(page.get_child(0).get_combined_minimum_size().y <= 832.0, "N8 menu fits, got %s" % page.get_child(0).get_combined_minimum_size())
+	check(page._value_lbls["hit_feel"].text == "中", "F1 hit feel shows the default level")
 	for i in range(keys.size()):
 		check(page.sliders[keys[i]].has_focus(), "N8 gamepad reaches %s" % keys[i])
 		var spec: Dictionary = GameState.SETTINGS[keys[i]]
 		await _tap_joy(JOY_BUTTON_DPAD_RIGHT)
 		check(GameState.settings[keys[i]] == spec["default"] + spec["step"], "N8 gamepad raises %s" % keys[i])
-		check(page._value_lbls[keys[i]].text == "%d%s" % [GameState.settings[keys[i]], spec["unit"]], "N8 value shown for %s" % keys[i])
+		var shown: String = "强" if keys[i] == "hit_feel" else "%d%s" % [GameState.settings[keys[i]], spec["unit"]]
+		check(page._value_lbls[keys[i]].text == shown, "N8 value shown for %s" % keys[i])
 		await _tap_key(KEY_LEFT)
 		await _tap_key(KEY_LEFT)
 		check(GameState.settings[keys[i]] == maxi(spec["min"], spec["default"] - spec["step"]), "N8 keyboard lowers %s" % keys[i])
 		await _tap_key(KEY_DOWN)
 	GameState.load_settings()
 	check(GameState.settings["boss_hp_percent"] == 90 and _has_label_text(page, "90%"), "N8 changes saved and shown")
+	check(GameState.settings["hit_feel"] == 1 and page._value_lbls["hit_feel"].text == "弱", "F1 hit feel saved and shown")
+	page.sliders["hit_feel"].value = 0
+	check(GameState.settings["hit_feel"] == 0 and page._value_lbls["hit_feel"].text == "关", "F1 hit feel turns off")
 	check(page.reset_button.has_focus(), "N8 reaches reset")
 	await _tap_key(KEY_ENTER)
 	check(GameState.settings == GameState.default_settings() and page.sliders["speed_level"].value == 3.0, "N8 reset restores all")
@@ -3182,6 +3244,484 @@ func test_bomb_keys() -> void:
 	ids = []
 	GameState.assign_pads(ids)
 	await _free_coop(b2)
+
+func _feel_battle(stage_num: int, seed_val: int, level: int, coop: bool = false) -> Node2D:
+	var b: Node2D = await _quiet_battle(stage_num, seed_val, coop)
+	b.clock_timer = 99999.0
+	GameState.settings["hit_feel"] = level
+	Sfx.play_counts.clear()
+	return b
+
+func _feel_sounds() -> Dictionary:
+	var out := {}
+	for event: StringName in [&"hit_light", &"kill_light", &"hit_boss", &"hit_super", &"kill_heavy", &"blast"]:
+		if Sfx.play_counts.has(event):
+			out[event] = Sfx.play_counts[event]
+	return out
+
+func _shoot_at(b: Node2D, target: Tank, dir: Vector2i, label: String) -> void:
+	var p: Tank = b.players[0]
+	p.position = target.get_center() - Vector2(32, 32) - Vector2(dir) * (target.size * 0.5 + 128.0)
+	p.dir = dir
+	var hp := target.hp
+	Sfx.play_counts.clear()
+	check(b.try_fire_player(0), label + " fires")
+	for _i in range(40):
+		await _frames(1)
+		if not is_instance_valid(target) or target.hp < hp:
+			return
+	check(false, label + " bullet hits")
+
+func _remove_tank(b: Node2D, t: Tank) -> void:
+	b.tanks.erase(t)
+	t.queue_free()
+
+func _check_feel(b: Node2D, stop: float, amp: float, time: float, count: int, sounds: Dictionary, label: String) -> void:
+	check(is_equal_approx(b.hitstop_timer, stop), "%s hitstop %f, got %f" % [label, stop, b.hitstop_timer])
+	check(is_equal_approx(b.shake_amp, amp) and is_equal_approx(b.shake_time, time), "%s shake %f for %f, got %f %f" % [label, amp, time, b.shake_amp, b.shake_time])
+	check(b.particles.size() == count, "%s particles %d, got %d" % [label, count, b.particles.size()])
+	check(_feel_sounds() == sounds, "%s sounds %s, got %s" % [label, sounds, _feel_sounds()])
+
+func _check_still(b: Node2D, label: String) -> void:
+	check(b.hitstop_timer == 0.0 and b.shake_amp == 0.0 and b.shake_time == 0.0 and b.get_node("World").position == Vector2.ZERO and b._flash_overlay.color.a == 0.0 and b.particles.is_empty(), label + " leaves no effect behind")
+
+func _feel_bomb(b: Node2D, index: int = 0) -> void:
+	GameState.bombs[index] = 1
+	check(b.try_bomb(index), "F bomb goes off")
+
+func test_white_silhouette() -> void:
+	var img := Image.create_empty(3, 1, false, Image.FORMAT_RGBA8)
+	img.set_pixel(0, 0, Color8(200, 10, 10, 255))
+	img.set_pixel(1, 0, Color8(0, 50, 0, 102))
+	var out := Tank.white_silhouette(img)
+	check(out.get_size() == Vector2i(3, 1) and [0, 1, 2].map(func(x: int) -> Color: return out.get_pixel(x, 0)) == [Color8(255, 255, 255, 255), Color8(255, 255, 255, 102), Color8(255, 255, 255, 0)], "F2 silhouette is white with the same alpha")
+	check(img.get_pixel(0, 0) == Color8(200, 10, 10, 255), "F2 silhouette keeps the source image")
+
+func test_feel_minion_hit() -> void:
+	var b: Node2D = await _feel_battle(1, 1001, 2)
+	for row: Array in [
+		[Vector2i.UP, Vector2i.UP, 0, 16], [Vector2i.LEFT, Vector2i.LEFT, 0, 16], [Vector2i.DOWN, Vector2i.DOWN, 0, 16],
+		[Vector2i.UP, Vector2i.DOWN, 5, 16],
+		[Vector2i.UP, Vector2i.LEFT, 0, 32], [Vector2i.LEFT, Vector2i.DOWN, 0, 32], [Vector2i.DOWN, Vector2i.RIGHT, 0, 32],
+		[Vector2i.UP, Vector2i.LEFT, 8, 8], [Vector2i.LEFT, Vector2i.DOWN, 8, 8], [Vector2i.DOWN, Vector2i.RIGHT, 8, 24],
+	]:
+		var dir: Vector2i = row[0]
+		var label := "F2 shot %s at tank facing %s offset %d" % row.slice(0, 3)
+		var start: Vector2 = Vector2(384, 384) + Vector2(dir.abs()) * row[2]
+		var e := _add_enemy(b, "armor", start, 9)
+		e.dir = row[1]
+		b.particles.clear()
+		await _shoot_at(b, e, dir, label)
+		_check_feel(b, 0.0, 0.0, 0.0, 6, {&"hit_light": 1}, label)
+		check(e.hp == 12 and is_equal_approx(e.hit_flash, 0.12), label + " costs 1 hp and flashes")
+		for s: Dictionary in b.particles:
+			check(s["pos"].is_equal_approx(start + Vector2(32, 32) - Vector2(dir) * 32.0) and s["vel"].normalized().dot(Vector2(-dir)) > 0.49 and s["size"] == 3.0, label + " small sparks fly back from the hit side")
+		var want: Vector2 = start + Vector2(dir) * row[3]
+		check(e.position.is_equal_approx(want), "%s ends at %s, got %s" % [label, want, e.position])
+		var across := (row[1] as Vector2i).abs() != dir.abs()
+		for _i in range(10):
+			if across:
+				b.move_tank(e, row[1], 1.0 / 60.0)
+			await _frames(1)
+		if across:
+			check(e.position.distance_to(want) > 10.0, label + " keeps driving")
+		check(is_equal_approx((e.position - want).dot(Vector2(dir)), 0.0), "%s stays knocked back, got %s" % [label, e.position])
+		check(e.hit_flash == 0.0, label + " flash ends")
+		_remove_tank(b, e)
+		await _frames(20)
+	check(b.particles.is_empty(), "F2 sparks expire")
+
+	GameState.stars[0] = 4
+	for row: Array in [[Vector2i.UP, 16], [Vector2i.LEFT, 32]]:
+		var e := _add_enemy(b, "armor", Vector2(384, 384), 9)
+		e.dir = row[0]
+		await _shoot_at(b, e, Vector2i.UP, "F2 volley")
+		await _frames(30)
+		check(e.hp == 8 and e.position.is_equal_approx(Vector2(384, 384 - row[1])), "F2 five bullets push once facing %s, hp %d at %s" % [row[0], e.hp, e.position])
+		_remove_tank(b, e)
+	GameState.stars[0] = 0
+
+	var spiked := _add_enemy(b, "armor", Vector2(384, 384), 9)
+	b.players[0].position = Vector2(384, 450)
+	b.players[0].hedgehog_timer = 0.1
+	Sfx.play_counts.clear()
+	await _frames(2)
+	_check_feel(b, 0.0, 0.0, 0.0, 6, {&"hit_light": 1}, "F2 hedgehog")
+	check(spiked.hp == 12 and spiked.hit_flash > 0.0 and spiked.position == Vector2(384, 384), "F2 hedgehog hit does not push")
+	await _frames(40)
+
+	GameState.settings["hit_feel"] = 0
+	await _shoot_at(b, spiked, Vector2i.UP, "F1 switched off")
+	_check_feel(b, 0.0, 0.0, 0.0, 0, {}, "F1 switched off")
+	check(spiked.hit_flash == 0.0 and spiked.position == Vector2(384, 384), "F1 setting works on the next hit")
+	await _free_battle(b)
+
+func test_feel_minion_kill() -> void:
+	var b: Node2D = await _feel_battle(1, 1002, 2)
+	var e := _add_enemy(b, "basic", Vector2(384, 384), 0)
+	await _shoot_at(b, e, Vector2i.UP, "F3 kill")
+	_check_feel(b, 0.05, 3.0, 0.15, 14, {&"kill_light": 1}, "F3 kill")
+	check(b.particles.all(func(d: Dictionary) -> bool: return d["pos"] == Vector2(416, 416) and not d["ring"]), "F3 debris starts at the tank")
+	check(b._flash_overlay.color.a == 0.0, "F3 no screen flash")
+	var draws := [0]
+	b._effects_layer.draw.connect(func() -> void: draws[0] += 1)
+	var clock: float = b.clock_timer
+	await _frames(1)
+	check(b.hitstop_timer > 0.0 and draws[0] > 0 and b.particles.size() == 14 and b._explosions.size() == 1, "F3b explosion and debris drawn in the first frozen frame, draws=%d" % draws[0])
+	var frozen := 1
+	while b.hitstop_timer > 0.0 and frozen < 20:
+		check(b.clock_timer == clock, "F3 timers stand still in hitstop")
+		await _frames(1)
+		frozen += 1
+	check(frozen in [3, 4] and b.clock_timer == clock, "F3 hitstop lasts about 0.05s, got %d frames" % frozen)
+	await _frames(40)
+	check(b.clock_timer < clock - 0.5, "F13 game goes on while the clock item is active")
+	_check_still(b, "F13 kill during the clock item")
+	await _free_battle(b)
+
+func test_feel_knock_blocked() -> void:
+	for facing: Vector2i in [Vector2i.LEFT, Vector2i.UP]:
+		for kind: String in ["#", "@", "~", "edge", "base", "tank", "player", "gap"]:
+			var label := "F4 %s facing %s" % [kind, facing]
+			if kind == "gap" and facing == Vector2i.UP:
+				continue
+			var b: Node2D = await _feel_battle(1, 1003, 2, kind == "player")
+			var start := Vector2(384, 384)
+			var want := start
+			var dir := Vector2i.RIGHT
+			var face := facing
+			match kind:
+				"edge":
+					start.x = 768.0
+					want = start
+				"base":
+					start = Vector2(384, 704)
+					want = start
+					dir = Vector2i.DOWN
+					face = Vector2i(facing.y, facing.x)
+				"tank":
+					_add_enemy(b, "basic", Vector2(448, 384), 5)
+				"player":
+					b.players[1].position = Vector2(448, 384)
+				"gap":
+					start.x = 378.0
+			if kind in ["#", "@", "~", "gap"]:
+				for y in [12, 13]:
+					b.terrain.set_cell(14, y, "#" if kind == "gap" else kind)
+			var e := _add_enemy(b, "armor", start, 9)
+			e.dir = face
+			await _shoot_at(b, e, dir, label)
+			check(e.position.is_equal_approx(want), "%s stops at %s, got %s" % [label, want, e.position])
+			check(e.hp == 12 and e.hit_flash > 0.0, label + " still flashes")
+			_check_feel(b, 0.0, 0.0, 0.0, 6, {&"hit_light": 1}, label)
+			if kind == "player":
+				await _free_coop(b)
+			else:
+				await _free_battle(b)
+
+func test_feel_boss() -> void:
+	var b: Node2D = await _feel_battle(5, 1004, 2)
+	var boss: Tank = b.boss
+	boss.position = Vector2(320, 256)
+	await _shoot_at(b, boss, Vector2i.UP, "F5 boss hit")
+	_check_feel(b, 0.0, 0.0, 0.0, 10, {&"hit_boss": 1}, "F5 boss hit")
+	check(boss.hp == 499 and boss.hit_flash > 0.0 and boss.position == Vector2(320, 256), "F5 boss flashes and stays")
+	await _frames(40)
+
+	boss.volley = 3
+	await _shoot_at(b, boss, Vector2i.UP, "F6 crit")
+	_check_feel(b, 0.12, 8.0, 0.3, 38, {&"kill_heavy": 1}, "F6 crit")
+	check(boss.hp == 498 and boss.hit_flash > 0.0 and boss.position == Vector2(320, 256), "F6 crit does not push the boss")
+	await _frames(60)
+
+	await _free_battle(b)
+	for pause: bool in [false, true]:
+		b = await _feel_battle(5, 1004, 2)
+		var label := "F6 last boss pause=%s" % pause
+		b.boss.position = Vector2(320, 256)
+		b.boss.hp = 1
+		await _shoot_at(b, b.boss, Vector2i.UP, label)
+		_check_feel(b, 0.12, 8.0, 0.3, 38, {&"kill_heavy": 1}, label)
+		check(b.outcome == b.Outcome.NONE, label + " stage waits for the hitstop")
+		GameState.lives[0] = 1
+		b.players[0].shield = 0
+		_enemy_bullet(b, b.players[0].position)
+		var frozen := 0
+		var shook := false
+		var spread := 0.0
+		if pause:
+			await _tap_key(KEY_P)
+			check(get_tree().paused and b.outcome == b.Outcome.NONE, label + " pauses")
+			_send_key(KEY_P, true)
+		while b.outcome == b.Outcome.NONE and frozen < 30:
+			await _frames(1)
+			frozen += 1
+			shook = shook or b.get_node("World").position != Vector2.ZERO
+			for d: Dictionary in b.particles:
+				spread = maxf(spread, d["pos"].distance_to(Vector2(384, 320)))
+		_send_key(KEY_P, false)
+		if not pause:
+			check(frozen in [7, 8] and shook and spread > 75.0, "F6 last boss hitstop shows shake and flying debris for about 0.12s, got %d frames, spread %f" % [frozen, spread])
+		check(b.outcome == b.Outcome.CLEAR and GameState.lives[0] == 1, label + " does not change the outcome")
+		_check_still(b, label)
+		await _free_battle(b)
+
+func test_feel_bomb() -> void:
+	var b: Node2D = await _feel_battle(5, 1005, 2)
+	var boss: Tank = b.boss
+	boss.position = Vector2(320, 256)
+	for volley in [0, 3]:
+		for x in [0, 128, 640]:
+			_add_enemy(b, "armor", Vector2(x, 384), 3)
+		boss.hp = 200
+		boss.volley = volley
+		Sfx.play_counts.clear()
+		_feel_bomb(b)
+		_check_feel(b, 0.15, 12.0, 0.4, 35 if volley == 0 else 63, {&"hit_boss" if volley == 0 else &"kill_heavy": 1, &"blast": 1}, "F7 bomb volley=%d" % volley)
+		check(is_equal_approx(b._flash_overlay.color.a, 0.6), "F7 screen flash")
+		check(b.particles.filter(func(d: Dictionary) -> bool: return d["ring"]).size() == 1, "F7 one shock wave")
+		check(boss.hp == 150 and boss.hit_flash > 0.0 and boss.position == Vector2(320, 256) and b._enemy_count() == 0, "F8 bomb costs the boss 50 and does not push it")
+		await _frames(3)
+		check(b.hitstop_timer > 0.0 and b._flash_overlay.color.a < 0.6 and b._flash_overlay.color.a > 0.0, "F7 flash fades in hitstop")
+		await _frames(60)
+		_check_still(b, "F7 bomb")
+
+	boss.position = Vector2(0, 0)
+	b.players[0].position = Vector2(384, 384)
+	var moves := {}
+	for row: Array in [[Vector2(192, 384), Vector2i.LEFT], [Vector2(576, 384), Vector2i.RIGHT], [Vector2(384, 192), Vector2i.UP], [Vector2(384, 576), Vector2i.DOWN], [Vector2(480, 640), Vector2i.DOWN], [Vector2(640, 640), Vector2i.RIGHT]]:
+		var e := _add_enemy(b, "armor", row[0], 3)
+		e.dir = row[1]
+		moves[e] = row[0] + Vector2(row[1]) * 16.0
+	b._knock_survivors(b.players[0].get_center())
+	for e: Tank in moves:
+		check(e.position.is_equal_approx(moves[e]), "F8 survivor pushed to %s, got %s" % [moves[e], e.position])
+	check(boss.position == Vector2(0, 0) and b.players[0].position == Vector2(384, 384), "F8 boss and player are not pushed")
+	await _free_battle(b)
+
+func test_feel_super() -> void:
+	for stage in [1, 5]:
+		var b: Node2D = await _feel_battle(stage, 1006, 2)
+		var e: Tank = b.boss if stage == 5 else _add_enemy(b, "armor", Vector2(384, 384), 20)
+		var start := Vector2(384, 384)
+		e.position = start
+		e.hp = 30
+		b.players[0].super_timer = 99.0
+		var label := "F9 super at stage %d" % stage
+		await _shoot_at(b, e, Vector2i.UP, label)
+		_check_feel(b, 0.06, 5.0, 0.2, 14, {&"hit_super": 1}, label)
+		check(b.particles.all(func(d: Dictionary) -> bool: return d["size"] == 6.0), label + " big sparks")
+		check(e.hp == 20 and e.position == (start if stage == 5 else start + Vector2(0, -16)), "%s pushes only minions, got %s" % [label, e.position])
+		await _frames(2)
+		check(b.hitstop_timer > 0.0 and is_equal_approx(e.hit_flash, 0.12), label + " stays white in hitstop")
+		await _frames(60)
+		e.hp = 10
+		await _shoot_at(b, e, Vector2i.UP, label + " kill")
+		_check_feel(b, 0.15, 12.0, 0.4, 25, {&"blast": 1}, label + " kill")
+		check(b.particles.filter(func(d: Dictionary) -> bool: return d["ring"]).size() == 1 and b._flash_overlay.color.a == 0.0, label + " kill has a shock wave, no screen flash")
+		await _free_battle(b)
+
+func test_feel_off() -> void:
+	var b: Node2D = await _feel_battle(5, 1007, 0)
+	var boss: Tank = b.boss
+	boss.position = Vector2(576, 256)
+	for is_super: bool in [false, true]:
+		b.players[0].super_timer = 99.0 if is_super else 0.0
+		for row: Array in [["armor", 20], ["basic", 0], ["boss", 0], ["crit", 0]]:
+			var label := "F10 off %s super=%s" % [row[0], is_super]
+			var e: Tank = boss if row[0] in ["boss", "crit"] else _add_enemy(b, row[0], Vector2(256, 384), row[1])
+			boss.volley = 3 if row[0] == "crit" else 0
+			var start := e.position
+			await _shoot_at(b, e, Vector2i.UP, label)
+			_check_feel(b, 0.0, 0.0, 0.0, 0, {}, label)
+			_check_still(b, label)
+			if is_instance_valid(e):
+				check(e.hit_flash == 0.0 and e.position == start, label + " no flash, no push")
+				if e != boss:
+					_remove_tank(b, e)
+	_add_enemy(b, "basic", Vector2(256, 384), 0)
+	Sfx.play_counts.clear()
+	_feel_bomb(b)
+	_check_feel(b, 0.0, 0.0, 0.0, 0, {}, "F10 off bomb")
+	_check_still(b, "F10 off bomb")
+	check(boss.hit_flash == 0.0, "F10 off bomb no flash")
+	b.players[0].super_timer = 0.0
+	boss.hp = 1
+	await _shoot_at(b, boss, Vector2i.UP, "F10 off boss kill")
+	check(b.outcome == b.Outcome.CLEAR, "F10 off clears in the same frame as before")
+	await _free_battle(b)
+
+func test_feel_levels() -> void:
+	var b: Node2D = await _feel_battle(1, 1008, 1)
+	for row: Array in [[1, 0.075, 6.0, 13, 0.3], [2, 0.15, 12.0, 25, 0.6], [3, 0.225, 18.0, 37, 0.9]]:
+		GameState.settings["hit_feel"] = row[0]
+		Sfx.play_counts.clear()
+		_feel_bomb(b)
+		_check_feel(b, row[1], row[2], 0.4, row[3], {&"blast": 1}, "F11 bomb at level %d" % row[0])
+		check(is_equal_approx(b._flash_overlay.color.a, row[4]), "F11 screen flash at level %d" % row[0])
+		await _frames(60)
+	await _free_battle(b)
+
+func test_feel_coop() -> void:
+	var b: Node2D = await _feel_battle(1, 1009, 2, true)
+	var p1: Tank = b.players[0]
+	var p2: Tank = b.players[1]
+	p1.super_timer = 99.0
+	for row: Array in [[KEY_K, KEY_KP_0], [KEY_L, KEY_KP_ENTER]]:
+		var bombs: bool = row[0] == KEY_L
+		p2.position = Vector2(640, 640)
+		await _shoot_at(b, _add_enemy(b, "basic", Vector2(256, 256), 0), Vector2i.UP, "F12 kill")
+		check(is_equal_approx(b.hitstop_timer, 0.15), "F12 1P kill starts hitstop")
+		GameState.bombs = [2, 2]
+		var at := [p1.position, p2.position]
+		var keys: Array = [KEY_D, KEY_RIGHT] + row
+		for key: Key in keys:
+			_send_key(key, true)
+		await _frames(3)
+		for key: Key in row:
+			_send_key(key, false)
+		await _frames(3)
+		check(b.hitstop_timer > 0.0 and [p1.position, p2.position] == at and b.bullets.is_empty() and GameState.bombs == [2, 2], "F12 both players freeze, bombs=%s" % bombs)
+		while b.hitstop_timer > 0.0:
+			await _frames(1)
+		await _frames(1)
+		if bombs:
+			check(GameState.bombs == [1, 1], "F12 both bomb presses kept, got %s" % [GameState.bombs])
+		else:
+			check(b.bullets.map(func(s: Bullet) -> int: return s.player_index) == [0, 1], "F12 both fire presses kept")
+		await _frames(30)
+		check(p1.position.x > at[0].x + 20.0 and p2.position.x > at[1].x + 20.0 and b.hitstop_timer == 0.0, "F12 both players drive on")
+		check(GameState.bombs == ([1, 1] if bombs else [2, 2]) and b._next_group_id == (4 if bombs else 3), "F12 each press counts once, groups=%d" % b._next_group_id)
+		_send_key(KEY_D, false)
+		_send_key(KEY_RIGHT, false)
+		_clear_bullets(b)
+		await _frames(40)
+	await _free_coop(b)
+
+func test_feel_cleanup() -> void:
+	var b: Node2D = await _feel_battle(1, 1010, 2)
+	_feel_bomb(b)
+	await _tap_key(KEY_K)
+	check(b.hitstop_timer > 0.0 and b.bullets.is_empty(), "F13 fire pressed in hitstop")
+	_send_key(KEY_P, true)
+	await _frames(2)
+	check(get_tree().paused and b.get_node("PauseOverlay").visible, "F13 pause works in hitstop")
+	_check_still(b, "F13 pause")
+	_send_key(KEY_P, false)
+	await _frames(3)
+	_check_still(b, "F13 while paused")
+	await _tap_key(KEY_P)
+	var clock: float = b.clock_timer
+	await _frames(5)
+	check(not get_tree().paused and b.clock_timer < clock and b.bullets.is_empty(), "F13 resumes without hitstop or old presses")
+
+	_feel_bomb(b)
+	var shaken := 0
+	for _i in range(30):
+		await _frames(1)
+		var offset: Vector2 = b.get_node("World").position
+		shaken += int(offset != Vector2.ZERO)
+		check(absf(offset.x) <= 12.0 and absf(offset.y) <= 12.0 and b.hud.position == Vector2(832, 0) and b.get_node("PauseOverlay").position == Vector2.ZERO, "F13 only the field shakes, got %s" % offset)
+	check(shaken >= 20 and b.shake_time == 0.0 and b.get_node("World").position == Vector2.ZERO, "F13 field returns after the shake, shaken=%d" % shaken)
+	await _frames(20)
+
+	_feel_bomb(b)
+	_add_enemy(b, "basic", Vector2(64, 64), 0)
+	await _frames(2)
+	check(b.particles.size() == 25 and b.get_node("World").position != Vector2.ZERO, "F13 effects run before loading a stage")
+	b.load_stage(2)
+	_check_still(b, "F13 load_stage")
+	_open_field(b)
+	b.spawn_timer = 99999.0
+	GameState.base_hp = 1
+	_feel_bomb(b)
+	_enemy_bullet(b, b.terrain.get_base_rect().position)
+	for _i in range(20):
+		await _frames(1)
+		if b.outcome != b.Outcome.NONE:
+			break
+	check(b.outcome == b.Outcome.BASE_DESTROYED, "F13 base lost while effects run")
+	_check_still(b, "F13 game over")
+	await _frames(5)
+	_check_still(b, "F13 after game over")
+	await _free_battle(b)
+
+func test_feel_no_pileup() -> void:
+	var b: Node2D = await _feel_battle(5, 1011, 2)
+	for i in range(6):
+		_add_enemy(b, "basic", Vector2(i * 64, 384), 0)
+	var clock: float = b.clock_timer
+	_feel_bomb(b)
+	check(is_equal_approx(b.hitstop_timer, 0.15), "F14 one bomb, one hitstop")
+	await _frames(21)
+	check(b.hitstop_timer == 0.0 and b.clock_timer < clock - 0.1, "F14 game goes on after 20 frames")
+	await _frames(40)
+
+	_feel_bomb(b)
+	await _frames(12)
+	check(b.hitstop_timer == 0.0 and b.shake_time > 0.0, "F14 bomb hitstop is over")
+	b._damage_enemy(_add_enemy(b, "basic", Vector2(384, 384), 0), 1)
+	check(b.hitstop_timer == 0.0 and b.shake_amp == 12.0, "F14 weaker kill right after the bomb adds nothing")
+	await _frames(60)
+	b._damage_enemy(_add_enemy(b, "basic", Vector2(384, 384), 0), 1)
+	_feel_bomb(b)
+	check(is_equal_approx(b.hitstop_timer, 0.15) and b.shake_amp == 12.0, "F14 stronger bomb replaces the kill hitstop")
+	await _frames(60)
+
+	for level in [2, 3]:
+		GameState.settings["hit_feel"] = level
+		var frozen := 0
+		var most := 0
+		for i in range(60):
+			if i % 2 == 0:
+				b._damage_enemy(_add_enemy(b, "basic", Vector2(384, 384), 0), 1)
+			frozen += int(b.hitstop_timer > 0.0)
+			most = maxi(most, b.particles.size())
+			await _frames(1)
+		check(frozen > 0 and frozen <= 21, "F14 fast kills freeze at most 0.35s per second at level %d, got %d frames" % [level, frozen])
+		check(most == 160, "F14 particles stop at 160 at level %d, got %d" % [level, most])
+		await _frames(60)
+	await _free_battle(b)
+
+	var b2: Node2D = await _feel_battle(40, 1013, 3)
+	for boss: Tank in b2.bosses:
+		boss.volley = 3
+	_feel_bomb(b2)
+	check(b2.particles.size() == 160 and b2.particles.filter(func(d: Dictionary) -> bool: return d["ring"]).size() == 1, "F14 shock wave is kept when particles are full")
+	await _free_battle(b2)
+
+func _feel_script(stage_num: int, level: int) -> Array:
+	var b: Node2D = await _feel_battle(stage_num, 1012, level)
+	var out := []
+	var targets: Array[Tank] = [_add_enemy(b, "armor", Vector2(256, 320), 2), _add_enemy(b, "basic", Vector2(256, 128), 3)]
+	var aside := _add_enemy(b, "power", Vector2(640, 64), 4)
+	if b.boss != null:
+		b.boss.position = Vector2(448, 64)
+	for x in [256, 480]:
+		b.players[0].position = Vector2(x, 704)
+		b.players[0].dir = Vector2i.UP
+		for i in range(12):
+			b.players[0].super_timer = 0.5 if i == 9 else 0.0
+			await _shot(b, 80)
+			out.append(targets.map(func(t: Variant) -> int: return t.hp if is_instance_valid(t) else 0))
+	out.append([aside.hp, b.boss.hp if b.boss != null else 0])
+	_feel_bomb(b)
+	await _frames(60)
+	_enemy_bullet(b, b.players[0].position)
+	_enemy_bullet(b, Vector2(400, 780))
+	await _frames(30)
+	out.append([GameState.score, GameState.kills.duplicate(), GameState.base_hp, GameState.lives.duplicate(), b.outcome, b._enemy_count(), b.boss.hp if b.boss != null else 0])
+	out.append([b.rng.state, b.items.map(func(it: Item) -> String: return it.kind)])
+	await _free_battle(b)
+	return out
+
+func test_feel_keeps_rules() -> void:
+	for stage in [1, 5]:
+		var off: Array = await _feel_script(stage, 0)
+		for level in [2, 3]:
+			var on: Array = await _feel_script(stage, level)
+			check(on == off, "F15 stage %d level %d same result as off:\n%s\n%s" % [stage, level, off, on])
+		check(off[0] == [5, 4] and off[11] == [0, 0], "F15 script hits and kills both targets, got %s" % [off])
 
 func test_start_args() -> void:
 	for row: Array in [[-1, 0, 1], [0, 0, 1], [1, 1, 1], [2, 2, 1], [3, 3, 1], [4, 4, 1], [5, 4, 2], [6, 4, 3], [7, 4, 4], [8, 4, 5], [9, 4, 6], [10, 4, 7], [11, 4, 8], [12, 4, 9], [13, 4, 10], [14, 4, 10]]:

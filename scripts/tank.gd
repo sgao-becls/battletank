@@ -35,12 +35,14 @@ var travel := INF
 var detour_target := Vector2.INF
 var aim_position := Vector2.INF
 var flash_time := 0.0
+var hit_flash := 0.0
 var slide_timer := 0.0
 var slide_dir := Vector2i.ZERO
 var ai_turn_timer := 0.0
 var ai_fire_timer := 0.0
 
 var _tex: Texture2D
+static var _silhouettes: Dictionary = {}
 
 func setup_player(pos: Vector2, index: int, p_speed: float) -> void:
 	is_player = true
@@ -112,6 +114,22 @@ func _body_modulate() -> Color:
 			return Color(1.0, 0.45, 0.45)
 	return Color.WHITE
 
+static func white_silhouette(img: Image) -> Image:
+	var out := Image.create_empty(img.get_width(), img.get_height(), false, Image.FORMAT_RGBA8)
+	for y in range(img.get_height()):
+		for x in range(img.get_width()):
+			out.set_pixel(x, y, Color(1.0, 1.0, 1.0, img.get_pixel(x, y).a))
+	return out
+
+func _flash_texture() -> Texture2D:
+	var key := _tex.resource_path
+	if not _silhouettes.has(key):
+		var img := _tex.get_image()
+		if img == null:
+			return null
+		_silhouettes[key] = ImageTexture.create_from_image(white_silhouette(img))
+	return _silhouettes[key]
+
 func _draw() -> void:
 	var center := Vector2(size * 0.5, size * 0.5)
 	if is_charging():
@@ -123,6 +141,8 @@ func _draw() -> void:
 			draw_polyline(BOAT_HULL, Color(0.97, 0.9, 0.75), 3.0)
 			draw_set_transform(center, _dir_angle(), Vector2(0.7, 0.7))
 		draw_texture(_tex, -_tex.get_size() * 0.5, _body_modulate())
+		if hit_flash > 0.0 and _flash_texture() != null:
+			draw_texture(_flash_texture(), -_tex.get_size() * 0.5, Color(1.0, 1.0, 1.0, hit_flash / HitFeel.FLASH_TIME * 0.9))
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	if is_player and shield > 0:
 		draw_circle(center, 26.0, Color(0.3, 1.0, 0.45, 0.22))

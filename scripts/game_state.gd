@@ -3,7 +3,8 @@ extends Node
 const SETTINGS := {
 	"enemy_hp_min": {"label": "敌军随机血量下限", "default": 0, "min": 0, "max": 20, "step": 1, "unit": ""},
 	"enemy_hp_max": {"label": "敌军随机血量上限", "default": 10, "min": 0, "max": 20, "step": 1, "unit": ""},
-	"helmet_time": {"label": "头盔持续时间", "default": 10, "min": 5, "max": 60, "step": 5, "unit": " 秒"},
+	"super_time": {"label": "超级子弹持续时间", "default": 10, "min": 5, "max": 60, "step": 5, "unit": " 秒"},
+	"pierce_time": {"label": "击穿持续时间", "default": 20, "min": 5, "max": 60, "step": 5, "unit": " 秒"},
 	"clock_time": {"label": "时钟持续时间", "default": 10, "min": 5, "max": 60, "step": 5, "unit": " 秒"},
 	"shovel_time": {"label": "铲子持续时间", "default": 15, "min": 5, "max": 60, "step": 5, "unit": " 秒"},
 	"hedgehog_time": {"label": "刺猬持续时间", "default": 15, "min": 5, "max": 60, "step": 5, "unit": " 秒"},
@@ -14,13 +15,18 @@ const SETTINGS := {
 	"speed_level": {"label": "坦克速度", "default": 3, "min": 1, "max": 7, "step": 1, "unit": " 档"},
 }
 
+const MAX_BOMBS := 99
+
 var stage := 1
 var players := 1
 var stars: Array[int] = [0, 0]
+var rows: Array[int] = [1, 1]
+var bombs: Array[int] = [0, 0]
 var lives: Array[int] = [0, 0]
-var pierce: Array[bool] = [false, false]
+var pierce_left: Array[float] = [0.0, 0.0]
 var boat: Array[bool] = [false, false]
 var start_hedgehog := false
+var start_super := false
 var base_hp := 0
 var score := 0
 var forced_enemy_hp := -1
@@ -101,10 +107,13 @@ func all_players_out() -> bool:
 func new_game() -> void:
 	stage = 1
 	stars = [0, 0]
+	rows = [1, 1]
+	bombs = [0, 0]
 	lives.fill(settings["start_lives"])
-	pierce = [false, false]
+	pierce_left = [0.0, 0.0]
 	boat = [false, false]
 	start_hedgehog = false
+	start_super = false
 	base_hp = settings["base_hp"]
 	score = 0
 	forced_enemy_hp = -1
@@ -137,10 +146,19 @@ func apply_args(args: PackedStringArray) -> bool:
 		elif arg.begins_with("--stars="):
 			var raw := arg.substr(8)
 			if raw.is_valid_int():
-				stars.fill(clampi(raw.to_int(), 0, StarRules.MAX_STARS))
+				var start := StarRules.from_pickups(clampi(raw.to_int(), 0, StarRules.MAX_STARS + StarRules.MAX_ROWS - 1))
+				stars.fill(start.x)
+				rows.fill(start.y)
 				matched = true
 			else:
 				push_warning("Invalid --stars value: " + raw)
+		elif arg.begins_with("--bombs="):
+			var raw := arg.substr(8)
+			if raw.is_valid_int():
+				bombs.fill(clampi(raw.to_int(), 0, MAX_BOMBS))
+				matched = true
+			else:
+				push_warning("Invalid --bombs value: " + raw)
 		elif arg.begins_with("--enemy-hp="):
 			var raw := arg.substr(11)
 			if raw.is_valid_int():
@@ -159,11 +177,13 @@ func apply_args(args: PackedStringArray) -> bool:
 			for item in arg.substr(8).split(","):
 				match item:
 					"pierce":
-						pierce.fill(true)
+						pierce_left.fill(float(settings["pierce_time"]))
 					"boat":
 						boat.fill(true)
 					"hedgehog":
 						start_hedgehog = true
+					"super":
+						start_super = true
 					_:
 						push_warning("Invalid --items value: " + item)
 						continue

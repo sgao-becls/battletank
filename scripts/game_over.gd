@@ -63,7 +63,8 @@ func _ready() -> void:
 	restart_button.grab_focus()
 
 func _input(event: InputEvent) -> void:
-	if event.is_echo() or ((event is InputEventJoypadButton or event is InputEventJoypadMotion) and not event.is_action("mute") and _accept_guard.time_left > 0.0):
+	var guarded := (event is InputEventKey and event.is_action("ui_accept")) or ((event is InputEventJoypadButton or event is InputEventJoypadMotion) and not event.is_action("mute"))
+	if event.is_echo() or (guarded and _accept_guard.time_left > 0.0):
 		get_viewport().set_input_as_handled()
 
 func _on_restart_pressed() -> void:

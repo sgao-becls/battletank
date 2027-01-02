@@ -11,8 +11,8 @@ const DIRS := {
 	"move_right": Vector2i.RIGHT,
 }
 const KEYS: Array[Dictionary] = [
-	{"move_up": [KEY_W], "move_down": [KEY_S], "move_left": [KEY_A], "move_right": [KEY_D], "fire": [KEY_K]},
-	{"move_up": [KEY_UP], "move_down": [KEY_DOWN], "move_left": [KEY_LEFT], "move_right": [KEY_RIGHT], "fire": [KEY_KP_0, KEY_SHIFT]},
+	{"move_up": [KEY_W], "move_down": [KEY_S], "move_left": [KEY_A], "move_right": [KEY_D], "fire": [KEY_K], "bomb": [KEY_L]},
+	{"move_up": [KEY_UP], "move_down": [KEY_DOWN], "move_left": [KEY_LEFT], "move_right": [KEY_RIGHT], "fire": [KEY_KP_0, KEY_SHIFT], "bomb": [KEY_KP_ENTER]},
 ]
 const PAD_BUTTONS := {
 	"move_up": JOY_BUTTON_DPAD_UP,
@@ -20,6 +20,7 @@ const PAD_BUTTONS := {
 	"move_left": JOY_BUTTON_DPAD_LEFT,
 	"move_right": JOY_BUTTON_DPAD_RIGHT,
 	"fire": JOY_BUTTON_A,
+	"bomb": JOY_BUTTON_B,
 }
 const PAD_STICK := {
 	"stick_up": [JOY_AXIS_LEFT_Y, -1.0],
@@ -76,6 +77,9 @@ func handle_event(event: InputEvent) -> void:
 
 func is_fire_just_pressed() -> bool:
 	return Input.is_action_just_pressed(_prefix + "fire")
+
+func is_bomb_just_pressed() -> bool:
+	return Input.is_action_just_pressed(_prefix + "bomb")
 
 func get_dir() -> Vector2i:
 	_update_stick_dir()

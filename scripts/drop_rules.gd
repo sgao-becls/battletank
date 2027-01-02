@@ -1,6 +1,6 @@
 class_name DropRules
 
-const KINDS: Array[String] = ["star", "helmet", "shovel", "grenade", "clock", "life", "pierce", "repair", "hedgehog", "boat"]
+const KINDS: Array[String] = ["star", "helmet", "shovel", "grenade", "clock", "life", "pierce", "repair", "hedgehog", "boat", "super"]
 
 static func roll(rng: RandomNumberGenerator, boss_stage: bool, chance: int) -> String:
 	if rng.randi_range(1, 100) > chance:

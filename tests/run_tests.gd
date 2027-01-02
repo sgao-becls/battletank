@@ -32,6 +32,10 @@ func _run_all() -> void:
 	await test_boss_battle()
 	await test_boss_movement()
 	await test_boss_reaches_still_player()
+	await test_bosses_hunt_still_player()
+	await test_boss_count()
+	await test_boss_group_clear()
+	await test_bosses_independent()
 	await test_coop_boss_combinations()
 	await test_boss_step_and_respawn()
 	await test_pierce()
@@ -43,6 +47,15 @@ func _run_all() -> void:
 	await test_player_two_rules()
 	await test_settings_effects()
 	await test_settings_menu()
+	await test_super_bullets()
+	await test_pierce_timer()
+	await test_bullet_rows()
+	await test_helmet()
+	await test_bombs()
+	await test_bomb_keys()
+	await test_start_args()
+	await test_player_hud()
+	await test_page_guard()
 	await test_title_menu()
 	await test_battle_star_pickup_and_shield_hits()
 	await test_battle_grenade_and_groups()
@@ -70,27 +83,28 @@ func test_star_rules() -> void:
 	check(StarRules.MAX_STARS == 4 and StarRules.BULLET_SPEED == 600.0, "T1 constants")
 	for s in range(5):
 		check(StarRules.parallel_count(s) == s + 1, "T1 parallel s=%d" % s)
-		check(StarRules.after_death(s) == [0, 1, 2, 2, 2][s], "T1 after death s=%d" % s)
 
 func test_enemy_hp_rules() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 12345
 	for bounds: Array in [[0, 10], [3, 20], [0, 1], [7, 7]]:
 		var prev := -1.0
-		for s in range(1, 21):
+		for s in range(1, 41):
 			var total := 0
 			var seen: Dictionary = {}
 			for _i in range(40000):
 				var v := EnemyHpRules.roll(s, bounds[0], bounds[1], rng)
 				total += v
 				seen[v] = true
-			check(seen.keys().min() == bounds[0] and seen.keys().max() == bounds[1] and seen.size() == bounds[1] - bounds[0] + 1, "E1 range %s s=%d" % [bounds, s])
+			check(seen.keys().min() >= bounds[0] and seen.keys().max() == bounds[1] and (s > 20 or seen.size() == bounds[1] - bounds[0] + 1), "E1 range %s s=%d" % [bounds, s])
 			var mean := total / 40000.0
 			if bounds[0] != bounds[1]:
 				check(mean > prev, "E1 mean rises %s s=%d" % [bounds, s])
 			prev = mean
-			if bounds == [0, 10] and s in [1, 10, 20]:
+			if bounds == [0, 10] and s in [1, 10, 20, 30, 40]:
 				print("enemy bonus hp stage %d mean %.2f" % [s, mean])
+				var old_mean: float = {1: 1.57, 10: 3.74, 20: 6.31}.get(s, mean)
+				check(absf(mean - old_mean) < 0.1, "E1 stage %d mean unchanged, got %.2f" % [s, mean])
 
 func _bfs_reach(grid: Array[String], start: Vector2i, size: int = 2, max_y: int = 24) -> Dictionary:
 	var visited: Dictionary = {start: true}
@@ -119,7 +133,8 @@ func test_maps() -> void:
 	var seen_maps: Dictionary = {}
 	var seen_terrain: Dictionary = {}
 	var expected_spawns: Array[Vector2i] = [Vector2i(0, 0), Vector2i(12, 0), Vector2i(24, 0)]
-	for s in range(1, 21):
+	var boss_cells := {5: [11], 10: [11], 15: [11], 20: [6, 16], 25: [6, 16], 30: [3, 11, 19], 35: [3, 11, 19], 40: [2, 7, 12, 17]}
+	for s in range(1, 41):
 		var boss_stage := s % 5 == 0
 		var data := LevelData.load_stage(s)
 		var grid: Array[String] = data["grid"]
@@ -148,9 +163,13 @@ func test_maps() -> void:
 			for sp in [Vector2i(0, 0), Vector2i(24, 0)]:
 				var minion_reach := _bfs_reach(grid, sp)
 				check(minion_reach.has(Vector2i(8, 24)) and minion_reach.has(Vector2i(16, 24)), "B1 minions reach players s=%d" % s)
-			var boss_reach := _bfs_reach(grid, Vector2i(11, 0), 4, 20)
-			for target: Vector2i in [Vector2i(0, 20), Vector2i(22, 20), Vector2i(8, 20), Vector2i(0, 0), Vector2i(22, 0)]:
-				check(boss_reach.has(target), "B1 boss reaches %s s=%d" % [target, s])
+			for x: int in boss_cells[s]:
+				var boss_reach := _bfs_reach(grid, Vector2i(x, 0), 4, 20)
+				check(boss_reach.size() >= 290, "M1 boss space s=%d x=%d: %d" % [s, x, boss_reach.size()])
+				for target: Vector2i in [Vector2i(0, 20), Vector2i(22, 20), Vector2i(8, 20), Vector2i(0, 0), Vector2i(22, 0)]:
+					check(boss_reach.has(target), "B1 boss reaches %s s=%d x=%d" % [target, s, x])
+			check(key.count("@") + key.count("~") <= 52, "M1 few blockers s=%d" % s)
+			check(grid[0] == "E.......................E." and grid.slice(1, 4).all(func(row: String) -> bool: return row == ".".repeat(26)), "M1 top rows open s=%d" % s)
 			continue
 		for by in range(23, 26):
 			for bx in range(11, 15):
@@ -180,6 +199,8 @@ func test_spawns() -> void:
 		11: [2, 4, 6, 8], 12: [2, 4, 5, 9], 13: [2, 3, 6, 9], 14: [1, 4, 6, 9], 15: [1, 3, 3, 3],
 		16: [1, 4, 5, 10], 17: [1, 3, 6, 10], 18: [0, 4, 6, 10], 19: [0, 3, 6, 11], 20: [1, 2, 3, 4],
 	}
+	for s in range(21, 41):
+		expected[s] = [0, 2, 3, 5] if s % 5 == 0 else ([0, 2, 6, 12] if s < 30 else [0, 2, 4, 14])
 	for s: int in expected:
 		var counts := {"basic": 0, "fast": 0, "power": 0, "armor": 0}
 		var q: Array = LevelData.load_stage(s)["queue"]
@@ -193,7 +214,9 @@ func test_game_state_args() -> void:
 	check(GameState.apply_args(PackedStringArray(["--stage=10", "--stars=4", "--enemy-hp=10"])), "T12 valid args return true")
 	check(GameState.stage == 10 and GameState.stars[0] == 4 and GameState.forced_enemy_hp == 10, "T12 valid args values")
 	check(GameState.apply_args(PackedStringArray(["--stage=99", "--stars=20", "--enemy-hp=50"])), "T12 clamp high")
-	check(GameState.stage == 20 and GameState.stars[0] == 4 and GameState.forced_enemy_hp == 20, "T12 clamp high values")
+	check(GameState.stage == 40 and GameState.stars[0] == 4 and GameState.forced_enemy_hp == 20, "T12 clamp high values")
+	for row: Array in [[21, 21], [40, 40], [41, 40]]:
+		check(GameState.apply_args(PackedStringArray(["--stage=%d" % row[0]])) and GameState.stage == row[1], "N7 --stage=%d" % row[0])
 	check(GameState.apply_args(PackedStringArray(["--stage=0", "--stars=-3", "--enemy-hp=-2"])), "T12 clamp low")
 	check(GameState.stage == 1 and GameState.stars[0] == 0 and GameState.forced_enemy_hp == 0, "T12 clamp low values")
 	check(not GameState.apply_args(PackedStringArray(["--stage=abc", "--stars=1.5", "--enemy-hp=xyz"])), "T12 invalid args return false")
@@ -234,6 +257,10 @@ func _clear_enemies(b: Node2D) -> void:
 		if not t.is_player:
 			b.tanks.erase(t)
 			t.queue_free()
+
+func _blast(b: Node2D) -> void:
+	GameState.bombs[0] = 1
+	check(b.try_bomb(0), "K1 bomb goes off")
 
 func _add_enemy(b: Node2D, p_type: String, pos: Vector2, p_shield: int) -> Tank:
 	var e := Tank.new()
@@ -280,7 +307,7 @@ func test_battle_grenade_and_groups() -> void:
 	_clear_enemies(b)
 
 	var armor10 := _add_enemy(b, "armor", Vector2(256, 256), 10)
-	b.apply_item("grenade", 0)
+	_blast(b)
 	check(not b.tanks.has(armor10), "T5 grenade destroys 10-shield armor")
 	check(int(GameState.kills.get("armor", 0)) == 1, "T5 grenade counts armor kill")
 
@@ -438,9 +465,9 @@ func test_battle_full_stage_and_outcomes() -> void:
 			if full_wait >= 180:
 				cap_verified = true
 				check(on_screen == 6, "T10 cap holds at 6 across spawn interval")
-				b.apply_item("grenade", 0)
+				_blast(b)
 		elif on_screen >= 6 or (cur_q == 0 and on_screen > 0):
-			b.apply_item("grenade", 0)
+			_blast(b)
 		if b.outcome != b.Outcome.NONE:
 			break
 	check(cap_verified, "T10 reached 6 on-screen cap")
@@ -458,7 +485,7 @@ func test_battle_full_stage_and_outcomes() -> void:
 	b2.players[0].invincible_timer = 0.0
 	b2.players[0].shield = 0
 	b2._kill_player(b2.players[0])
-	check(GameState.stars[0] == 2 and GameState.lives[0] == 2, "T11 death drops 4 stars to 2 and decrements lives")
+	check(GameState.stars[0] == 4 and GameState.lives[0] == 2, "T11 death keeps 4 stars and decrements lives")
 	b2.clear_delay_timer = 0.001
 	b2.terrain.base_alive = false
 	await get_tree().physics_frame
@@ -476,8 +503,10 @@ func test_battle_items_and_pause() -> void:
 	b.apply_item("life", 0)
 	check(GameState.lives[0] == lives_before + 1, "T13 life +1")
 
+	b.players[0].invincible_timer = 0.0
+	b.players[0].shield = 0
 	b.apply_item("helmet", 0)
-	check(b.players[0].invincible_timer >= 9.9, "T13 helmet sets 10s invincibility")
+	check(b.players[0].shield == 1 and b.players[0].invincible_timer == 0.0, "T13 helmet gives shield only")
 	var eb := Bullet.new()
 	eb.setup(false, flasher, 0, b.players[0].get_center() - Vector2(4, 4), Vector2i.DOWN, 300.0)
 	b.get_node("World/BulletsLayer").add_child(eb)
@@ -612,7 +641,9 @@ func test_ui_scenes() -> void:
 	GameState.stage = 10
 	check(sc.advance_stage_target() == "res://scenes/stage_intro.tscn" and GameState.stage == 11, "StageClear stage 10 advances to stage 11")
 	GameState.stage = 20
-	check(sc.advance_stage_target() == "res://scenes/victory.tscn", "StageClear stage 20 advances to Victory")
+	check(sc.advance_stage_target() == "res://scenes/stage_intro.tscn" and GameState.stage == 21, "StageClear stage 20 advances to stage 21")
+	GameState.stage = 40
+	check(sc.advance_stage_target() == "res://scenes/victory.tscn", "StageClear stage 40 advances to Victory")
 	sc.queue_free()
 	await get_tree().process_frame
 
@@ -702,7 +733,7 @@ func test_battle_real_paths() -> void:
 		await get_tree().physics_frame
 		if GameState.lives[0] == 2:
 			break
-	check(GameState.lives[0] == 2 and GameState.stars[0] == 2 and b.players[0].invincible_timer > 0.0, "Real enemy bullet kills player, lowers stars, respawns with invincibility")
+	check(GameState.lives[0] == 2 and GameState.stars[0] == 4 and b.players[0].invincible_timer > 0.0, "Real enemy bullet kills player, keeps stars, respawns with invincibility")
 
 	GameState.lives[0] = 1
 	b.players[0].position = Vector2(256, 192)
@@ -1132,6 +1163,7 @@ func test_scene_flow() -> void:
 	_clear_enemies(b)
 	if await _wait_scene("stage_clear") == null:
 		return
+	await _frames(35)
 	await _press_enter()
 	if await _wait_scene("stage_intro") == null:
 		return
@@ -1141,6 +1173,7 @@ func test_scene_flow() -> void:
 	GameState.lives[0] = 0
 	if await _wait_scene("game_over") == null:
 		return
+	await _frames(35)
 	await _press_enter()
 	if await _wait_scene("stage_intro") == null:
 		return
@@ -1148,14 +1181,16 @@ func test_scene_flow() -> void:
 	b = await _wait_scene("battle")
 	if b == null:
 		return
-	GameState.stage = 20
+	GameState.stage = 40
 	b.spawn_queue.clear()
 	_clear_enemies(b)
 	if await _wait_scene("stage_clear") == null:
 		return
+	await _frames(35)
 	await _press_enter()
 	if await _wait_scene("victory") == null:
 		return
+	await _frames(35)
 	await _press_enter()
 	await _wait_scene("stage_intro")
 
@@ -1377,7 +1412,7 @@ func test_gamepad_flow() -> void:
 		if b == null:
 			return
 		check(not get_tree().paused and b.bullets.is_empty(), "G8 restart battle has no pause or bullets")
-		GameState.stage = 20
+		GameState.stage = 40
 		b.spawn_queue.clear()
 		_clear_enemies(b)
 		var clear := await _wait_scene("stage_clear")
@@ -1448,8 +1483,11 @@ func test_roll_rules() -> void:
 		for _i in range(60000):
 			var kind := DropRules.roll(rng, boss_stage, 40)
 			counts[kind] = int(counts.get(kind, 0)) + 1
-		var kinds := 8 if boss_stage else 10
-		check(counts.size() == kinds + 1 and counts.has("shovel") != boss_stage and counts.has("repair") != boss_stage, "D1 drop kinds boss=%s" % boss_stage)
+		var expected := ["star", "helmet", "grenade", "clock", "life", "pierce", "hedgehog", "boat", "super"]
+		if not boss_stage:
+			expected.append_array(["shovel", "repair"])
+		var kinds := expected.size()
+		check(counts.size() == kinds + 1 and counts.has_all(expected), "D1 drop kinds boss=%s" % boss_stage)
 		check(absf(counts[""] / 60000.0 - 0.6) < 0.01, "D1 40%% drop chance boss=%s" % boss_stage)
 		for kind: String in counts:
 			if kind != "":
@@ -1503,7 +1541,7 @@ func test_speed_settings() -> void:
 func test_settings_table() -> void:
 	var expected := {
 		"enemy_hp_min": [0, 0, 20, 1], "enemy_hp_max": [10, 0, 20, 1],
-		"helmet_time": [10, 5, 60, 5], "clock_time": [10, 5, 60, 5], "shovel_time": [15, 5, 60, 5], "hedgehog_time": [15, 5, 60, 5],
+		"super_time": [10, 5, 60, 5], "pierce_time": [20, 5, 60, 5], "clock_time": [10, 5, 60, 5], "shovel_time": [15, 5, 60, 5], "hedgehog_time": [15, 5, 60, 5],
 		"drop_chance": [40, 0, 100, 5], "start_lives": [5, 1, 10, 1], "base_hp": [5, 1, 10, 1], "boss_hp_percent": [100, 10, 200, 10], "speed_level": [3, 1, 7, 1],
 	}
 	check(GameState.SETTINGS.keys() == expected.keys(), "N6 settings keys")
@@ -1552,7 +1590,7 @@ func test_enemy_drops() -> void:
 		for _i in range(1000):
 			var e := _add_enemy(b, "basic", Vector2(256, 256), 0)
 			if grenade:
-				b.apply_item("grenade", 0)
+				_blast(b)
 			else:
 				b.hit_enemy(e)
 		check(absf(b.items.size() / 1000.0 - 0.4) < 0.06, "D2 drop rate on kill grenade=%s got %d" % [grenade, b.items.size()])
@@ -1586,7 +1624,7 @@ func test_coop_rules() -> void:
 	GameState.lives[0] = 1
 	GameState.stars[0] = 4
 	b._kill_player(b.players[0])
-	check(GameState.stars == [2, 1], "C4 out player keeps 3 bullets")
+	check(GameState.stars == [4, 1], "C4 out player keeps 5 bullets")
 	await _frames(2)
 	check(b.players[0] == null and b.outcome == b.Outcome.NONE, "C4 one player out, game continues")
 	for blt in b.bullets:
@@ -1603,7 +1641,7 @@ func test_coop_rules() -> void:
 	check(b.players[0] == null and b.players[1] != null and b.players[1].shield == 1, "C4 out player stays out next stage")
 	b.apply_item("life", 1)
 	check(GameState.lives == [1, 6] and b.players[0] != null and b.players[0].shield == 1, "C4 life revives teammate")
-	check(GameState.stars == [2, 1], "C4 revived player keeps 3 bullets")
+	check(GameState.stars == [4, 1], "C4 revived player keeps 5 bullets")
 	GameState.lives = [1, 1]
 	b._kill_player(b.players[0])
 	b._kill_player(b.players[1])
@@ -1725,15 +1763,9 @@ func test_coop_input() -> void:
 	await _free_coop(b)
 
 func test_boss_battle() -> void:
-	for s: int in [5, 10, 15, 20]:
-		var bs := _make_battle(s, 500 + s)
-		await _frames(1)
-		check(bs.boss.hp == s * 100 and bs.boss.get_rect() == Rect2(352, 0, 128, 128) and not bs.terrain.has_base(), "B3 boss stage %d" % s)
-		await _free_battle(bs)
-
 	var b := _make_battle(5, 501)
 	await _frames(1)
-	check(b.hud._enemies_val.text == "500" and b.hud._boss_bar.value == 500.0, "B3 HUD armor")
+	check(b.hud._boss_vals[0].text == "500" and b.hud._boss_bars[0].value == 500.0, "B3 HUD armor")
 	_open_field_keep_boss(b)
 	var boss: Tank = b.boss
 	b.clock_timer = 99999.0
@@ -1748,7 +1780,7 @@ func test_boss_battle() -> void:
 	boss.ai_fire_timer = 0.0
 	await _frames(30)
 	check(boss.position == frozen and b.bullets.is_empty(), "B8 clock freezes boss")
-	b.apply_item("grenade", 0)
+	_blast(b)
 	check(boss.hp == 445 and b.tanks.has(boss), "B8 grenade costs 50 armor")
 	for _i in range(300):
 		b._maybe_drop_item(boss)
@@ -1760,7 +1792,7 @@ func test_boss_battle() -> void:
 	for n in range(1, 5):
 		for d: Vector2i in [Vector2i.DOWN, Vector2i.RIGHT]:
 			boss.dir = d
-			b._fire_boss(n)
+			b._fire_boss(boss, n)
 			check(b.bullets.size() == n * 2, "B5 volley %d count" % n)
 			var lanes: Dictionary = {}
 			var left := 0
@@ -1805,9 +1837,9 @@ func test_boss_battle() -> void:
 	b.apply_item("clock", 0)
 	boss.hp = 50
 	_add_enemy(b, "basic", Vector2(0, 320), 0)
-	b.apply_item("grenade", 0)
+	_blast(b)
 	await _frames(1)
-	check(b.outcome == b.Outcome.CLEAR and b.hud._enemies_val.text == "0" and GameState.kills.get("boss", 0) == 1, "B9 grenade finishes boss, clears at once")
+	check(b.outcome == b.Outcome.CLEAR and b.hud._boss_vals[0].text == "0" and GameState.kills.get("boss", 0) == 1, "B9 grenade finishes boss, clears at once")
 	await _free_battle(b)
 
 	var b2 := _make_battle(5, 502)
@@ -1847,30 +1879,237 @@ func _open_field_keep_boss(b: Node2D) -> void:
 		for x in range(26):
 			b.terrain.set_cell(x, y, ".")
 
+func _track_bosses(b: Node2D, bosses: Array, state: Dictionary) -> void:
+	for i in range(bosses.size()):
+		var t: Tank = bosses[i]
+		var shooting: bool = t.dir == Vector2i.DOWN and t.position.y > 639.0 and b._dir_to_target(t) == Vector2i.DOWN
+		state["still"][i] = state["still"][i] + 1 if t.position == state["last"][i] and not shooting else 0
+		state["longest"][i] = maxi(state["longest"][i], state["still"][i])
+		state["last"][i] = t.position
+		state["cells"][i][Vector2i(t.position / 64.0)] = true
+		if t.volley > 0 and state["volley"][i] == 0 and not is_inf(t.travel):
+			state["leg"] = maxf(state["leg"], t.travel)
+		if t.volley == 0 and state["volley"][i] > 0 and state["fired"][i] < 0.0:
+			state["fired"][i] = state["frame"] / 60.0
+		state["volley"][i] = t.volley
+		for other: Tank in b.tanks:
+			if other != t and other.get_rect().grow(-0.1).intersects(t.get_rect()):
+				state["overlap"] = true
+	state["frame"] += 1
+
+func _track_state(bosses: Array) -> Dictionary:
+	var zeros := bosses.map(func(_t: Tank) -> int: return 0)
+	return {"frame": 0, "leg": 0.0, "overlap": false, "still": zeros.duplicate(), "longest": zeros.duplicate(), "volley": zeros.duplicate(),
+		"fired": bosses.map(func(_t: Tank) -> float: return -1.0), "hit": bosses.map(func(_t: Tank) -> float: return -1.0),
+		"last": bosses.map(func(t: Tank) -> Vector2: return t.position), "cells": bosses.map(func(_t: Tank) -> Dictionary: return {})}
+
 func test_boss_movement() -> void:
-	for s: int in [5, 10, 15, 20]:
+	for s: int in [5, 10, 15, 20, 25, 30, 35, 40]:
 		var b := _make_battle(s, 600 + s)
 		await _frames(1)
-		var cells: Dictionary = {}
-		var still := 0
-		var longest := 0
-		var overlap := false
-		var last: Vector2 = b.boss.position
+		var state := _track_state(b.bosses)
 		for _f in range(7200):
 			await get_tree().physics_frame
 			b.players[0].invincible_timer = 5.0
 			if _f % 300 == 0:
 				b.players[0].position = Vector2([0, 768, 256][(_f / 300) % 3], [768, 0, 768][(_f / 300) % 3])
-			still = still + 1 if b.boss.position == last and not (b.boss.dir == Vector2i.DOWN and b.boss.position.y > 639.0 and b._dir_to_target(b.boss) == Vector2i.DOWN) else 0
-			longest = maxi(longest, still)
-			last = b.boss.position
-			cells[Vector2i(last / 64.0)] = true
-			for t: Tank in b.tanks:
-				if t != b.boss and t.get_rect().grow(-0.1).intersects(b.boss.get_rect()):
-					overlap = true
-		print("boss stage %d: areas=%d longest_still=%d" % [s, cells.size(), longest])
-		check(cells.size() >= 8 and longest < 300 and not overlap, "B11 boss keeps moving stage %d" % s)
+			_track_bosses(b, b.bosses, state)
+		var areas: Array = state["cells"].map(func(c: Dictionary) -> int: return c.size())
+		print("boss stage %d: areas=%s longest_still=%s longest_leg=%.1f" % [s, areas, state["longest"], state["leg"]])
+		check(areas.min() >= 8 and state["longest"].max() < 300 and not state["overlap"], "B11 bosses keep moving stage %d" % s)
+		check(state["leg"] <= 80.0, "N3 leg fits aiming time stage %d, got %.1f" % [s, state["leg"]])
 		await _free_battle(b)
+
+func test_bosses_hunt_still_player() -> void:
+	var runs := []
+	for s: int in [20, 25, 30, 35, 40]:
+		for x: int in [0, 384, 768]:
+			runs.append([s, [Vector2(x, 768)], 0])
+		runs.append([s, [Vector2(384, 768)], 1])
+		runs.append([s, [Vector2(384, 768)], 2])
+	runs.append_array([[25, [Vector2(46, 192)], 0], [30, [Vector2(474, 416)], 0], [40, [Vector2(597, 640)], 0], [40, [Vector2(480, 722), Vector2(105, 640)], 0]])
+	var seeded := {}
+	for run: Array in runs:
+		var s: int = run[0]
+		var spots: Array = run[1]
+		var b := _make_coop(s, 700 + run[2]) if spots.size() == 2 else _make_battle(s, 700 + run[2])
+		b.spawn_timer = 99999.0
+		for f in range(1800 if run[2] > 0 else 0):
+			if f % 300 == 0:
+				b.players[0].position = Vector2(b.rng.randi_range(0, 24) * 32, 768)
+			b.players[0].invincible_timer = 5.0
+			await get_tree().physics_frame
+		for i in range(spots.size()):
+			b.players[i].position = spots[i]
+			b.players[i].shield = 1
+			b.players[i].invincible_timer = 0.0
+		var bosses: Array = b.bosses.duplicate()
+		var state := _track_state(bosses)
+		var first := -1.0
+		for f in range(7200):
+			var shots: Array = b.bullets.map(func(x: Bullet) -> Array: return [x.owner_tank, Rect2(x.position + Vector2(x.dir) * x.speed / 60.0, Vector2(Bullet.SIZE, Bullet.SIZE))])
+			await get_tree().physics_frame
+			for i in range(bosses.size()):
+				var t: Tank = bosses[i]
+				if state["hit"][i] < 0.0 and state["volley"][i] > 0 and t.volley == 0 and b.players.any(func(p: Tank) -> bool: return Rect2(t.position + Vector2(t.dir) * 4.0, Vector2(128, 128)).intersects(p.get_rect())):
+					state["hit"][i] = f / 60.0
+			_track_bosses(b, bosses, state)
+			for shot: Array in shots:
+				var who := bosses.find(shot[0])
+				if state["hit"][who] < 0.0 and b.players.any(func(p: Tank) -> bool: return p.get_rect().intersects(shot[1])):
+					state["hit"][who] = f / 60.0
+			if first < 0.0 and b.players.any(func(p: Tank) -> bool: return p.shield == 0):
+				first = f / 60.0
+			if first >= 0.0:
+				for p: Tank in b.players:
+					p.invincible_timer = 5.0
+		print("bosses stage %d player %s seed %d: first hit %.1fs, first fire %s, hits %s, longest_still=%s" % [s, spots, run[2], first, state["fired"], state["hit"], state["longest"]])
+		check(first >= 0.0 and first <= 60.0, "B11b a boss hits still player stage %d %s seed %d" % [s, spots, run[2]])
+		check(state["longest"].max() < 300 and not state["overlap"], "B11b bosses neither stuck nor overlapping stage %d %s seed %d" % [s, spots, run[2]])
+		check(state["fired"].min() >= 0.0 and state["leg"] <= 80.0, "B11b every boss fires stage %d %s seed %d" % [s, spots, run[2]])
+		check(range(spots.size()).all(func(i: int) -> bool: return b.players[i].position == spots[i]), "B11b player stayed stage %d" % s)
+		if run[2] > 0:
+			seeded.get_or_add(s, []).append(str(state["hit"]) + str(state["longest"]))
+		if spots.size() == 2:
+			await _free_coop(b)
+		else:
+			await _free_battle(b)
+	check(seeded.values().all(func(pair: Array) -> bool: return pair[0] != pair[1]), "B11b seeds give different runs")
+
+func test_boss_count() -> void:
+	var b := _make_battle(1, 510)
+	var wanted := {5: 1, 10: 1, 15: 1, 20: 2, 25: 2, 30: 3, 35: 3, 40: 4}
+	var columns := {1: [352.0], 2: [192.0, 512.0], 3: [96.0, 352.0, 608.0], 4: [64.0, 224.0, 384.0, 544.0]}
+	for s: int in wanted:
+		for row: Array in [[-1, 100, s * 100], [-1, 50, s * 50], [37, 100, 37]]:
+			GameState.forced_boss_hp = row[0]
+			GameState.settings["boss_hp_percent"] = row[1]
+			b.load_stage(s)
+			check(b.bosses.size() == wanted[s] and b.tanks.filter(func(t: Tank) -> bool: return t.is_boss()).size() == wanted[s], "B3 boss count stage %d" % s)
+			check(b.bosses.all(func(t: Tank) -> bool: return t.hp == row[2]) and b.boss_max_hp == row[2], "B3 each boss has %d armor stage %d" % [row[2], s])
+		check(b.bosses.map(func(t: Tank) -> Rect2: return t.get_rect()) == columns[wanted[s]].map(func(x: float) -> Rect2: return Rect2(x, 0, 128, 128)), "B3 boss spawn cells stage %d" % s)
+		var rects: Array = [Rect2(0, 0, 64, 64), Rect2(768, 0, 64, 64)] + b.bosses.map(func(t: Tank) -> Rect2: return t.get_rect())
+		for i in range(rects.size()):
+			for j in range(i):
+				check(not rects[i].intersects(rects[j]), "B3 spawn rects apart stage %d: %s %s" % [s, rects[i], rects[j]])
+		check(not b.terrain.has_base() and rects.all(func(rect: Rect2) -> bool: return rect.size.x == 64.0 or not b._touches(rect, "#@~%-")), "B3 bosses start on open ground stage %d" % s)
+	GameState.reset_settings()
+	b.load_stage(1)
+	check(b.bosses.is_empty() and b.boss_max_hp == 0, "B3 normal stage has no boss")
+	await _free_battle(b)
+
+func test_boss_group_clear() -> void:
+	for first: int in [0, 1]:
+		var b: Node2D = await _quiet_battle(20, 511)
+		b.clock_timer = 99999.0
+		b.bosses[first].hp = 50
+		b.bosses[1 - first].hp = 120
+		_blast(b)
+		await _frames(2)
+		check(b.outcome == b.Outcome.NONE and b.bosses.size() == 1 and b.bosses[0].hp == 70, "B9 bomb costs each boss 50, one left")
+		check(b.hud._boss_vals[first].text == "0" and b.hud._boss_bars[first].value == 0.0 and b.hud._boss_vals[1 - first].text == "70" and b.hud._boss_bars[1 - first].value == 70.0, "B3 HUD keeps each boss row")
+		check(b.items.is_empty() and GameState.kills == {"boss": 1}, "B9 boss of a group drops nothing")
+		_blast(b)
+		await _frames(2)
+		check(b.outcome == b.Outcome.NONE and b.bosses[0].hp == 20, "B9 still one boss left")
+		b.hit_enemy(b.bosses[0], 20)
+		await _frames(1)
+		check(b.outcome == b.Outcome.CLEAR and GameState.kills == {"boss": 2} and GameState.score == 4000, "B9 clears when all bosses are gone")
+		await _free_battle(b)
+
+	var b4: Node2D = await _quiet_battle(40, 512)
+	_blast(b4)
+	check(b4.bosses.map(func(t: Tank) -> int: return t.hp) == [3950, 3950, 3950, 3950], "B9 bomb reaches all four bosses")
+	await _frames(100)
+	b4.apply_item("clock", 0)
+	b4.bullets.map(func(x: Bullet) -> void: x.queue_free())
+	b4.bullets.clear()
+	var before: Array = b4.bosses.map(func(t: Tank) -> Array: return [t.position, t.dir, t.volley, t.ai_fire_timer, t.hold_timer])
+	await _frames(300)
+	check(b4.bullets.is_empty() and before == b4.bosses.map(func(t: Tank) -> Array: return [t.position, t.dir, t.volley, t.ai_fire_timer, t.hold_timer]), "B8 clock freezes all bosses")
+	b4.clock_timer = 0.0
+	await _frames(150)
+	check(b4.bosses.all(func(t: Tank) -> bool: return t.position != before[t.boss_index][0]), "B8 all bosses move again")
+	await _free_battle(b4)
+
+func test_bosses_independent() -> void:
+	var b := _make_battle(40, 513)
+	b.spawn_timer = 99999.0
+	var turned: Array[int] = [-1, -1, -1, -1]
+	for f in range(1, 120):
+		await get_tree().physics_frame
+		for t: Tank in b.bosses:
+			if t.volley > 0 and turned[t.boss_index] < 0:
+				turned[t.boss_index] = f
+	check(range(4).all(func(i: int) -> bool: return absi(turned[i] - turned[0] - 30 * i) <= 1) and turned[0] >= 0 and turned[0] <= 2, "B7 first turns 0.5s apart, got %s" % [turned])
+	await _free_battle(b)
+
+	var b2: Node2D = await _quiet_battle(20, 514)
+	var left: Tank = b2.bosses[0]
+	var right: Tank = b2.bosses[1]
+	b2.players[0].position = Vector2(384, 352)
+	left.position = Vector2(0, 320)
+	right.position = Vector2(704, 320)
+	for t: Tank in b2.bosses:
+		t.volley = 0
+		t.hold_timer = 0.0
+	right.hold_timer = 1.0
+	await _frames(2)
+	check(left.dir == Vector2i.RIGHT and left.volley > 0 and right.volley == 0, "B7 each boss turns on its own timer")
+	await _frames(60)
+	check(left.dir == Vector2i.RIGHT and right.dir == Vector2i.LEFT and left.position.x > 30.0 and right.volley > 0, "B7 each boss aims for itself")
+	b2.bullets.clear()
+	while b2.bullets.is_empty():
+		await get_tree().physics_frame
+	check(b2.bullets.all(func(x: Bullet) -> bool: return x.owner_tank == left and x.dir == Vector2i.RIGHT) and right.volley > 0, "B7 bosses fire separately")
+
+	b2.players[0].position = Vector2(300, 500)
+	left.position = Vector2(0, 0)
+	right.position = Vector2(704, 320)
+	for t: Tank in b2.bosses:
+		t.volley = 0
+		t.hold_timer = 0.0
+		t.aim_position = Vector2.INF
+	await _frames(2)
+	check(left.dir == Vector2i.DOWN and right.dir == Vector2i.LEFT, "B7 each boss heads for the player from its own place")
+
+	b2.clock_timer = 99999.0
+	b2.players[0].position = Vector2(0, 768)
+	left.position = Vector2(320, 320)
+	right.position = Vector2(480, 320)
+	check(b2._boss_fits(left, Vector2i(10, 10)) and not b2._boss_fits(left, Vector2i(12, 10)) and b2._boss_fits(right, Vector2i(15, 10)), "B7 route avoids the other boss, not itself")
+	await _free_battle(b2)
+
+	var bottom: Node2D = await _quiet_battle(20, 516)
+	bottom.players[0].position = Vector2(384, 768)
+	bottom.players[0].invincible_timer = 99999.0
+	var shooter: Tank = bottom.bosses[0]
+	shooter.position = Vector2(352, 640)
+	bottom.bosses[1].hold_timer = 99999.0
+	shooter.volley = 0
+	shooter.hold_timer = 0.0
+	await _frames(600)
+	check(shooter.position == Vector2(352, 640) and shooter.dir == Vector2i.DOWN, "B7 boss at the bottom keeps firing at player")
+	await _free_battle(bottom)
+
+	for stage_num: int in [5, 20]:
+		var b3: Node2D = await _quiet_battle(stage_num, 515)
+		b3.players[0].position = Vector2(352, 192)
+		b3.players[0].invincible_timer = 99999.0
+		var waiting: Tank = b3.bosses[0]
+		waiting.position = Vector2(320, 64)
+		if stage_num == 20:
+			b3.bosses[1].position = Vector2(0, 640)
+			b3.bosses[1].volley = 2
+			b3.bosses[1].travel = 0.0
+			b3.bosses[1].ai_fire_timer = 99999.0
+		waiting.volley = 0
+		waiting.hold_timer = 0.0
+		await _frames(140)
+		check(waiting.position == Vector2(320, 64), "B7 blocked boss fires once from its place, stage %d" % stage_num)
+		await _frames(100)
+		check((waiting.position == Vector2(320, 64)) == (stage_num == 5), "B7 blocked boss makes room only when there are several, stage %d" % stage_num)
+		await _free_battle(b3)
 
 func test_boss_reaches_still_player() -> void:
 	for s: int in [5, 10, 15, 20]:
@@ -1970,11 +2209,13 @@ func test_coop_boss_combinations() -> void:
 	b.players[1].position = Vector2(0, 768)
 	check(b._dir_to_target(b.boss) == Vector2i.RIGHT, "B7 boss targets nearer 1P")
 
+	b.players[0].shield = 0
+	b.players[1].shield = 0
 	_place_item(b, "star", b.players[1].position)
 	_place_item(b, "helmet", b.players[1].position)
 	await _frames(1)
 	check(GameState.stars == [0, 1], "C3 2P pickup credits 2P")
-	check(b.players[1].invincible_timer > 9.0 and b.players[0].invincible_timer <= 3.0, "C3 helmet only protects picker")
+	check(b.players[1].shield == 1 and b.players[0].shield == 0 and b.players[1].invincible_timer <= 3.0, "C3 helmet only protects picker")
 	b.players[0].position = b.players[1].position
 	_place_item(b, "star", b.players[0].position)
 	await _frames(1)
@@ -1983,11 +2224,11 @@ func test_coop_boss_combinations() -> void:
 	GameState.lives = [4, 6]
 	GameState.stars = [0, 3]
 	await _frames(1)
-	check(b.hud._lives_vals[0].text == "4" and b.hud._lives_vals[1].text == "6" and b.hud._level_vals[0].text == "1" and b.hud._level_vals[1].text == "4", "C1 HUD shows each player")
+	check(b.hud._lives_vals[0].text == "4" and b.hud._lives_vals[1].text == "6" and b.hud._level_vals[0].text == "1×1" and b.hud._level_vals[1].text == "4×1", "C1 HUD shows each player")
 
 	b.boss.hp = 100
 	_add_enemy(b, "basic", Vector2(0, 320), 0)
-	b.apply_item("grenade", 0)
+	_blast(b)
 	check(b._enemy_count() == 0 and b.boss.hp == 50, "B8 grenade destroys minions and costs boss 50")
 
 	for it in b.items:
@@ -2044,15 +2285,15 @@ func test_boss_step_and_respawn() -> void:
 	boss.position = Vector2(320, 64)
 	for x in range(8, 16):
 		b.terrain.set_cell(x, 8, "@")
-	b._fire_boss(4)
+	b._fire_boss(boss, 4)
 	await _frames(50)
 	check(b.bullets.is_empty() and range(8, 16).all(func(x: int) -> bool: return b.terrain.get_cell(x, 8) == "@"), "B5 boss bullets do not break steel")
 
 	GameState.stars = [0, 4]
 	boss.hp = 200
 	await _frames(1)
-	check(b.hud._boss_bar.value == 200.0 and b.hud._boss_bar.max_value == 500.0, "B3 armor bar follows armor")
-	check(b.hud._level_vals[0].text == "1" and b.hud._level_vals[1].text == "5", "C1 HUD shows bullets per player")
+	check(b.hud._boss_bars[0].value == 200.0 and b.hud._boss_bars[0].max_value == 500.0, "B3 armor bar follows armor")
+	check(b.hud._level_vals[0].text == "1×1" and b.hud._level_vals[1].text == "5×1", "C1 HUD shows bullets per player")
 
 	GameState.settings["speed_level"] = 7
 	b._kill_player(b.players[1])
@@ -2126,14 +2367,14 @@ func test_pierce() -> void:
 	await _frames(40)
 	check(GameState.base_hp == 4 and b.bullets.is_empty(), "N1 pierce stops at base")
 	b.load_stage(2)
-	check(GameState.pierce[0], "N1 pierce kept next stage")
+	check(GameState.pierce_left[0] > 0.0, "N1 pierce kept next stage")
 	b._kill_player(b.players[0])
-	check(not GameState.pierce[0], "N1 pierce lost on death")
+	check(GameState.pierce_left[0] == 0.0, "N1 pierce lost on death")
 	await _free_battle(b)
 
 	var b2: Node2D = await _quiet_battle(5, 902)
 	b2.clock_timer = 99999.0
-	GameState.pierce[0] = true
+	GameState.pierce_left[0] = 20.0
 	b2.boss.position = Vector2(320, 256)
 	var behind := _add_enemy(b2, "basic", Vector2(352, 64), 5)
 	b2.players[0].position = Vector2(352, 640)
@@ -2146,10 +2387,10 @@ func test_pierce() -> void:
 	var b3: Node2D = await _quiet_battle(1, 911, true)
 	b3.apply_item("pierce", 0)
 	await _frames(1)
-	check(GameState.pierce == [true, false] and b3.hud._gear_vals[0].text == "击穿" and b3.hud._gear_vals[1].text == "-", "N1 pierce only for picker and HUD")
+	check(GameState.pierce_left[0] > 19.9 and GameState.pierce_left[1] == 0.0 and b3.hud._gear_vals[0].text == "击穿 20" and b3.hud._gear_vals[1].text == "-", "N1 pierce only for picker and HUD")
 	b3.apply_item("pierce", 1)
 	b3._kill_player(b3.players[0])
-	check(GameState.pierce == [false, true], "N1 teammate death keeps pierce")
+	check(GameState.pierce_left == [0.0, 20.0], "N1 teammate death keeps pierce")
 	await _free_coop(b3)
 
 func test_base_hp() -> void:
@@ -2191,7 +2432,7 @@ func test_base_hp() -> void:
 func test_enemy_hp_by_stage() -> void:
 	var b: Node2D = await _quiet_battle(1, 922)
 	var totals: Array[int] = []
-	for stage_num in [1, 20]:
+	for stage_num in [1, 20, 40]:
 		GameState.stage = stage_num
 		var total := 0
 		for _i in range(300):
@@ -2201,7 +2442,7 @@ func test_enemy_hp_by_stage() -> void:
 			await _frames(1)
 			total += b.tanks.back().max_hp - 1
 		totals.append(total)
-	check(totals[0] < 300 * 2.5 and totals[1] > 300 * 5, "E1 spawned hp follows stage, got %s" % [totals])
+	check(totals[0] < 300 * 2.5 and totals[1] > 300 * 5 and totals[2] > 300 * 8, "E1 spawned hp follows stage, got %s" % [totals])
 	await _free_battle(b)
 
 func test_boss_rhythm() -> void:
@@ -2233,10 +2474,10 @@ func test_boss_rhythm() -> void:
 			hunting += 1
 		if volley > 0 and boss.volley == 0:
 			shots += 1
-			check(since_turn >= 180, "N3 at least 3s after turn, got %d" % since_turn)
+			check(since_turn >= 120, "N3 at least 2s after turn, got %d" % since_turn)
 			check(b.bullets.all(func(x: Bullet) -> bool: return x.dir == boss.dir), "N3 fires along last turn")
 			crits += 1 if volley >= 3 else 0
-			check(absi(glow - 180) <= 1 if volley >= 3 else glow == 0, "N3 glow before volley %d, got %d" % [volley, glow])
+			check(absi(glow - 120) <= 1 if volley >= 3 else glow == 0, "N3 glow before volley %d, got %d" % [volley, glow])
 			check(not boss.is_charging(), "N3 glow ends on fire")
 		volley = boss.volley
 		glow = glow + 1 if boss.is_charging() else 0
@@ -2265,15 +2506,19 @@ func test_boss_rhythm() -> void:
 	for x in range(0, 16):
 		b2.terrain.set_cell(x, 14, "@")
 	b2.boss.dir = Vector2i.LEFT
-	b2._aim_boss()
+	b2._aim_boss(b2.boss)
 	check(b2.boss.dir == Vector2i.DOWN, "N3 faces player first")
-	b2._aim_boss()
-	check(b2.boss.dir == Vector2i.RIGHT and b2.boss.travel > 0.0 and b2.boss.travel <= 96.0, "N3 blocked boss detours")
+	b2._aim_boss(b2.boss)
+	check(b2.boss.dir == Vector2i.RIGHT and b2.boss.travel > 0.0 and b2.boss.travel <= 64.0, "N3 blocked boss detours")
+	b2.boss.position.x = 305.0
+	b2._aim_boss(b2.boss)
+	check(b2.boss.dir == Vector2i.RIGHT and b2.boss.travel > 64.0 and b2.boss.travel <= 80.0, "N3 off-grid leg still fits 2s, got %.1f" % b2.boss.travel)
+	b2.boss.position.x = 320.0
 	b2.players[0].position = Vector2(380, 700)
-	b2._aim_boss()
+	b2._aim_boss(b2.boss)
 	check(b2.boss.dir == Vector2i.RIGHT, "N3 keeps detour when player moves 50px")
 	b2.players[0].position = Vector2(350, 700)
-	b2._aim_boss()
+	b2._aim_boss(b2.boss)
 	check(b2.boss.dir == Vector2i.DOWN, "N3 player moved, faces player again")
 	await _free_battle(b2)
 
@@ -2283,7 +2528,7 @@ func test_boss_rhythm() -> void:
 	b3.players[0].position = Vector2(412, 480)
 	b3.terrain.set_cell(10, 14, "@")
 	b3.terrain.set_cell(11, 14, "@")
-	b3._aim_boss()
+	b3._aim_boss(b3.boss)
 	check(b3.boss.dir == Vector2i.DOWN and is_inf(b3.boss.travel), "N3 single barrel aims directly")
 	await _free_battle(b3)
 
@@ -2433,7 +2678,7 @@ func test_player_two_rules() -> void:
 		_add_enemy(b, "basic", Vector2(256 + 256 * i, 480), 20)
 		far.append(_add_enemy(b, "basic", Vector2(256 + 256 * i, 320), 20))
 	b.apply_item("pierce", 1)
-	check(GameState.pierce == [false, true], "N1 2P picks up pierce")
+	check(GameState.pierce_left == [0.0, 20.0], "N1 2P picks up pierce")
 	b.try_fire_player(0)
 	b.try_fire_player(1)
 	await _frames(80)
@@ -2460,18 +2705,19 @@ func test_player_two_rules() -> void:
 	check(GameState.lives == [4, 5] and GameState.boat == [false, true], "N5 1P without boat is destroyed")
 	b.players[0].hedgehog_timer = 15.0
 	b.players[1].hedgehog_timer = 5.0
+	GameState.pierce_left[1] = 12.0
 	await _frames(1)
-	check(b.hud._gear_vals[0].text == "刺猬 15" and b.hud._gear_vals[1].text == "击穿 船 刺猬 5", "N4 HUD shows own gear and time")
-	GameState.pierce = [true, true]
+	check(b.hud._gear_vals[0].text == "刺猬 15" and b.hud._gear_vals[1].text == "击穿 12 刺猬 5 船", "N4 HUD shows own gear and time")
+	GameState.pierce_left = [15.0, 15.0]
 	GameState.boat = [true, true]
 	GameState.stars = [4, 4]
 	b._kill_player(b.players[1])
-	check(GameState.pierce == [true, false] and GameState.boat == [true, false] and GameState.stars == [4, 2], "C3 2P death only resets 2P")
+	check(GameState.pierce_left == [15.0, 0.0] and GameState.boat == [true, false] and GameState.stars == [4, 4], "C3 2P death only resets 2P")
 	check(b.players[1].hedgehog_timer == 0.0 and b.players[0].hedgehog_timer > 14.0, "N4 hedgehog lost on death")
 	await _free_coop(b)
 
 func test_settings_effects() -> void:
-	var values := {"enemy_hp_min": 7, "enemy_hp_max": 7, "helmet_time": 20, "clock_time": 25, "shovel_time": 30, "hedgehog_time": 35, "drop_chance": 100, "start_lives": 2, "base_hp": 9, "boss_hp_percent": 50, "speed_level": 6}
+	var values := {"enemy_hp_min": 7, "enemy_hp_max": 7, "super_time": 20, "pierce_time": 40, "clock_time": 25, "shovel_time": 30, "hedgehog_time": 35, "drop_chance": 100, "start_lives": 2, "base_hp": 9, "boss_hp_percent": 50, "speed_level": 6}
 	GameState.set_setting("enemy_hp_max", values["enemy_hp_max"])
 	for key: String in values:
 		GameState.set_setting(key, values[key])
@@ -2491,9 +2737,10 @@ func test_settings_effects() -> void:
 	for row: Array in [["clock", "clock_timer", 25.0], ["shovel", "shovel_timer", 30.0]]:
 		b.apply_item(row[0], 0)
 		check(is_equal_approx(b.get(row[1]), row[2]), "N6 %s time" % row[0])
-	b.apply_item("helmet", 0)
+	b.apply_item("super", 0)
+	b.apply_item("pierce", 0)
 	b.apply_item("hedgehog", 0)
-	check(is_equal_approx(b.players[0].invincible_timer, 20.0) and is_equal_approx(b.players[0].hedgehog_timer, 35.0), "N6 helmet and hedgehog time")
+	check(b.players[0].super_timer == 20.0 and GameState.pierce_left[0] == 40.0 and is_equal_approx(b.players[0].hedgehog_timer, 35.0), "N6 super, pierce and hedgehog time")
 	_open_field(b)
 	for _i in range(20):
 		b.hit_enemy(_add_enemy(b, "basic", Vector2(256, 256), 0))
@@ -2509,7 +2756,7 @@ func test_settings_effects() -> void:
 	b2.load_stage(10)
 	check(b2.boss.hp == 20, "N6 --boss-hp ignores percent")
 	GameState.apply_args(PackedStringArray(["--boss-hp=99999"]))
-	check(GameState.forced_boss_hp == 2000, "N7 boss hp clamp ignores percent")
+	check(GameState.forced_boss_hp == 4000, "N7 boss hp clamp ignores percent")
 	await _free_battle(b2)
 	GameState.settings["enemy_hp_min"] = 0
 	GameState.settings["enemy_hp_max"] = 0
@@ -2522,7 +2769,7 @@ func test_settings_effects() -> void:
 	GameState.settings["enemy_hp_min"] = 7
 
 	check(GameState.apply_args(PackedStringArray(["--items=pierce,boat,hedgehog", "--base-hp=1", "--enemy-hp=2", "--stars=4", "--players=2", "--stage=3"])), "N7 args accepted")
-	check(GameState.pierce == [true, true] and GameState.boat == [true, true] and GameState.base_hp == 1 and GameState.stars == [4, 4], "N7 args beat settings")
+	check(GameState.pierce_left == [40.0, 40.0] and GameState.boat == [true, true] and GameState.base_hp == 1 and GameState.stars == [4, 4], "N7 args beat settings")
 	check(GameState.settings["base_hp"] == 9, "N7 args keep settings")
 	var b3: Node2D = (load("res://scenes/battle.tscn") as PackedScene).instantiate()
 	add_child(b3)
@@ -2533,14 +2780,14 @@ func test_settings_effects() -> void:
 	check(b3.players[0].hedgehog_timer == 0.0, "N7 hedgehog only first stage")
 	await _free_battle(b3)
 	GameState.new_game()
-	check(GameState.pierce == [false, false] and GameState.boat == [false, false] and GameState.base_hp == 9 and GameState.forced_enemy_hp == -1, "N7 restart clears args")
-	check(GameState.apply_args(PackedStringArray(["--items=boat,tank"])) and GameState.boat == [true, true] and GameState.pierce == [false, false], "N7 unknown item ignored")
+	check(GameState.pierce_left == [0.0, 0.0] and GameState.boat == [false, false] and GameState.base_hp == 9 and GameState.forced_enemy_hp == -1, "N7 restart clears args")
+	check(GameState.apply_args(PackedStringArray(["--items=boat,tank"])) and GameState.boat == [true, true] and GameState.pierce_left == [0.0, 0.0], "N7 unknown item ignored")
 	check(not GameState.apply_args(PackedStringArray(["--items=", "--base-hp=x", "--shield=3"])), "N7 invalid only")
 	check(GameState.apply_args(PackedStringArray(["--base-hp=99"])) and GameState.base_hp == 10, "N7 base hp clamp")
 	check(GameState.apply_args(PackedStringArray(["--base-hp=0"])) and GameState.base_hp == 1, "N7 base hp clamp low")
 
 	var cfg := ConfigFile.new()
-	for pair: Array in [["enemy_hp_min", 15], ["enemy_hp_max", 3], ["helmet_time", 12], ["drop_chance", "x"], ["start_lives", 0], ["base_hp", 11], ["speed_level", 5]]:
+	for pair: Array in [["enemy_hp_min", 15], ["enemy_hp_max", 3], ["super_time", 12], ["pierce_time", 65], ["drop_chance", "x"], ["start_lives", 0], ["base_hp", 11], ["speed_level", 5]]:
 		cfg.set_value("game", pair[0], pair[1])
 	cfg.save(GameState.settings_path)
 	GameState.load_settings()
@@ -2559,7 +2806,8 @@ func test_settings_menu() -> void:
 	await _tap_joy(JOY_BUTTON_A)
 	var page: SettingsMenu = title.get_child(title.get_child_count() - 1)
 	var keys: Array = GameState.SETTINGS.keys()
-	check(page.sliders.keys() == keys and keys.size() == 11, "N8 all settings shown")
+	check(page.sliders.keys() == keys and keys.size() == 12, "N8 all settings shown")
+	check(page.get_child(0).get_combined_minimum_size().y <= 832.0, "N8 menu fits, got %s" % page.get_child(0).get_combined_minimum_size())
 	for i in range(keys.size()):
 		check(page.sliders[keys[i]].has_focus(), "N8 gamepad reaches %s" % keys[i])
 		var spec: Dictionary = GameState.SETTINGS[keys[i]]
@@ -2589,3 +2837,428 @@ func test_settings_menu() -> void:
 	get_tree().current_scene.queue_free()
 	get_tree().current_scene = null
 	await _frames(2)
+
+func _shot(b: Node2D, frames: int = 60) -> void:
+	check(b.try_fire_player(0), "fires")
+	await _frames(frames)
+
+func _clear_bullets(b: Node2D) -> void:
+	for blt: Bullet in b.bullets:
+		blt.queue_free()
+	b.bullets.clear()
+
+func test_super_bullets() -> void:
+	var b: Node2D = await _quiet_battle(1, 930)
+	b.clock_timer = 99999.0
+	var p: Tank = b.players[0]
+	p.position = Vector2(256, 640)
+	_place_item(b, "super", p.position)
+	await _frames(1)
+	check(p.super_timer == 10.0 and b.hud._gear_vals[0].text == "超级 10", "S1 pickup lasts 10s, HUD")
+	var basic := _add_enemy(b, "basic", Vector2(256, 480), 5)
+	await _shot(b)
+	check(not is_instance_valid(basic), "S1 one bullet destroys 6 hp")
+	var armor := _add_enemy(b, "armor", Vector2(256, 480), 9)
+	await _shot(b)
+	check(armor.hp == 3, "S1 armor tank loses 10, got %d" % armor.hp)
+	b.tanks.erase(armor)
+	armor.queue_free()
+	for x in [8, 9]:
+		b.terrain.set_cell(x, 16, "@")
+	await _shot(b)
+	check(b.terrain.get_cell(8, 16) == "@" and b.bullets.is_empty(), "S1 steel holds")
+	for x in [8, 9]:
+		b.terrain.set_cell(x, 16, ".")
+
+	p.super_timer = 3.0
+	b.apply_item("super", 0)
+	check(p.super_timer == 10.0, "S1 pickup restarts timer")
+	get_tree().paused = true
+	await _frames(5)
+	check(p.super_timer == 10.0, "S1 pause stops timer")
+	get_tree().paused = false
+	await _frames(60)
+	check(absf(p.super_timer - 9.0) < 0.05, "S1 timer runs while clock freezes enemies, got %f" % p.super_timer)
+
+	var near := _add_enemy(b, "basic", Vector2(256, 480), 20)
+	var far := _add_enemy(b, "basic", Vector2(256, 320), 20)
+	b.apply_item("pierce", 0)
+	await _shot(b, 80)
+	check(near.hp == 11 and far.hp == 11, "S2 piercing super costs each 10 once, got %d %d" % [near.hp, far.hp])
+	GameState.pierce_left[0] = 0.0
+	check(b.try_fire_player(0), "S1 fires before expiry")
+	p.super_timer = 0.01
+	await _frames(60)
+	check(p.super_timer == 0.0 and near.hp == 1, "S1 bullet in flight keeps its damage, got %d" % near.hp)
+	near.hp = 21
+	await _shot(b)
+	check(near.hp == 20, "S1 back to 1 after expiry")
+
+	b.apply_item("super", 0)
+	p.position = Vector2(384, 640)
+	p.dir = Vector2i.DOWN
+	await _shot(b)
+	check(GameState.base_hp == 4, "S1 base loses 1")
+	GameState.settings["super_time"] = 30
+	b.apply_item("super", 0)
+	check(p.super_timer == 30.0, "S1 follows setting")
+	GameState.settings["super_time"] = 10
+	b._kill_player(p)
+	check(b.players[0].super_timer == 0.0, "S1 lost on death")
+	b.apply_item("super", 0)
+	b.load_stage(2)
+	check(b.players[0].super_timer == 0.0, "S1 not kept next stage")
+	await _free_battle(b)
+
+	var b2: Node2D = await _quiet_battle(5, 931)
+	b2.clock_timer = 99999.0
+	b2.boss.position = Vector2(320, 256)
+	b2.players[0].position = Vector2(352, 640)
+	b2.apply_item("super", 0)
+	await _shot(b2)
+	check(b2.boss.hp == 490, "S1 boss loses 10 armor, got %d" % b2.boss.hp)
+	await _free_battle(b2)
+
+	var b3: Node2D = await _quiet_battle(1, 932, true)
+	b3.apply_item("super", 1)
+	check(b3.players[0].super_timer == 0.0 and b3.players[1].super_timer == 10.0, "S1 only picker")
+	await _free_coop(b3)
+
+func test_pierce_timer() -> void:
+	var b: Node2D = await _quiet_battle(1, 940)
+	b.clock_timer = 99999.0
+	var p: Tank = b.players[0]
+	p.position = Vector2(256, 736)
+	_place_item(b, "pierce", p.position)
+	await _frames(1)
+	check(GameState.pierce_left[0] == 20.0, "P1 lasts 20s")
+	var near := _add_enemy(b, "basic", Vector2(256, 560), 20)
+	var far := _add_enemy(b, "basic", Vector2(256, 64), 20)
+	check(b.try_fire_player(0) and not b.try_fire_player(0), "P1 no second row before a hit")
+	var first: Bullet = b.bullets[0]
+	while near.hp == 21 and b.bullets.has(first):
+		check(b.player_group_count(0) == 1, "P1 row occupied until hit")
+		await _frames(1)
+	check(near.hp == 20 and b.bullets.has(first) and b.try_fire_player(0), "P1 can fire at first hit while bullet flies on")
+	check(not b.try_fire_player(0), "P1 second row occupies again")
+	await _frames(80)
+	check(near.hp == 19 and far.hp == 19 and b.bullets.is_empty(), "P1 both rows pierce, got %d %d" % [near.hp, far.hp])
+
+	GameState.rows[0] = 2
+	check(b.try_fire_player(0), "P1 row A")
+	await _frames(4)
+	check(b.try_fire_player(0) and not b.try_fire_player(0), "P1 row B, limit 2")
+	while near.hp == 19 and not b.bullets.is_empty():
+		await _frames(1)
+	check(b.player_group_count(0) == 1 and b.try_fire_player(0) and not b.try_fire_player(0), "P1 hit releases only its own row")
+	await _frames(80)
+
+	GameState.rows[0] = 1
+	GameState.stars[0] = 4
+	p.position = Vector2(212, 736)
+	near.hp = 50
+	check(b.try_fire_player(0), "P1 five bullets")
+	while near.hp == 50 and not b.bullets.is_empty():
+		await _frames(1)
+	check(near.hp > 45 and b.bullets.size() == 5 and b.try_fire_player(0), "P1 any bullet of a row releases the row, hp=%d" % near.hp)
+	await _frames(80)
+	GameState.pierce_left[0] = 0.01
+	await _frames(2)
+	near.hp = 50
+	check(GameState.pierce_left[0] == 0.0 and b.hud._gear_vals[0].text == "-", "P1 expires, HUD")
+	check(b.try_fire_player(0) and not b.bullets[0].pierce, "P1 new bullets do not pierce after expiry")
+	while near.hp == 50 and not b.bullets.is_empty():
+		await _frames(1)
+	check(not b.bullets.is_empty() and not b.try_fire_player(0), "P1 normal row stays occupied by remaining bullets")
+	await _frames(80)
+	GameState.stars[0] = 0
+
+	GameState.pierce_left[0] = 7.0
+	b.apply_item("pierce", 0)
+	check(GameState.pierce_left[0] == 20.0, "P1 pickup restarts timer")
+	GameState.settings["pierce_time"] = 30
+	b.apply_item("pierce", 0)
+	check(GameState.pierce_left[0] == 30.0, "P1 follows setting")
+	GameState.settings["pierce_time"] = 20
+	GameState.pierce_left[0] = 12.5
+	b.load_stage(2)
+	check(GameState.pierce_left[0] == 12.5, "P1 next stage keeps remaining time")
+	await _frames(60)
+	check(absf(GameState.pierce_left[0] - 11.5) < 0.05, "P1 keeps counting next stage, got %f" % GameState.pierce_left[0])
+	b._kill_player(b.players[0])
+	check(GameState.pierce_left[0] == 0.0, "P1 lost on death")
+	await _free_battle(b)
+
+	var b2: Node2D = await _quiet_battle(5, 941)
+	b2.clock_timer = 99999.0
+	b2.boss.position = Vector2(320, 256)
+	b2.players[0].position = Vector2(290, 640)
+	GameState.stars[0] = 4
+	b2.apply_item("pierce", 0)
+	check(b2.try_fire_player(0), "P1 fires at boss")
+	while b2.boss.hp == 500 and not b2.bullets.is_empty():
+		await _frames(1)
+	check(b2.boss.hp > 495 and b2.bullets.size() == 5 - (500 - b2.boss.hp) and b2.try_fire_player(0), "P1 boss hit stops bullets, releases row, boss=%d" % b2.boss.hp)
+	await _free_battle(b2)
+
+	var b3: Node2D = await _quiet_battle(1, 942, true)
+	GameState.pierce_left = [5.0, 9.0]
+	await _frames(60)
+	check(absf(GameState.pierce_left[0] - 4.0) < 0.05 and absf(GameState.pierce_left[1] - 8.0) < 0.05, "P1 each player counts down")
+	await _free_coop(b3)
+
+func test_bullet_rows() -> void:
+	var b: Node2D = await _quiet_battle(1, 950, true)
+	b.clock_timer = 99999.0
+	for expected: Array in [[1, 1], [2, 1], [3, 1], [4, 1], [4, 2], [4, 3], [4, 4], [4, 5], [4, 6], [4, 7], [4, 8], [4, 9], [4, 10], [4, 10], [4, 10]]:
+		b.apply_item("star", 0)
+		check([GameState.stars[0], GameState.rows[0]] == expected, "R1 star pickup %s" % [expected])
+	check(GameState.stars[1] == 0 and GameState.rows[1] == 1, "R1 stars only for picker")
+	var p: Tank = b.players[0]
+	var p2: Tank = b.players[1]
+	p.position = Vector2(64, 736)
+	p2.position = Vector2(64, 400)
+	p2.dir = Vector2i.DOWN
+	for x in range(0, 8):
+		b.terrain.set_cell(x, 2, "@")
+	for n in [1, 3, 10]:
+		GameState.rows[0] = n
+		for i in range(n):
+			var before: int = b.bullets.size()
+			check(b.try_fire_player(0), "R1 row %d of %d" % [i + 1, n])
+			var row: Array = b.bullets.slice(before)
+			check(row.size() == 5 and row.all(func(x: Bullet) -> bool: return x.group_id == row[0].group_id), "R1 one row of 5")
+			await _frames(3)
+		check(not b.try_fire_player(0) and b.player_group_count(0) == n, "R1 row %d blocked" % (n + 1))
+		while b.player_group_count(0) == n:
+			await _frames(1)
+		check(b.try_fire_player(0) and not b.try_fire_player(0), "R1 one row gone, one more allowed, rows=%d" % n)
+		await _frames(100)
+		check(b.bullets.is_empty(), "R1 bullets end at steel")
+	check(range(0, 8).all(func(x: int) -> bool: return b.terrain.get_cell(x, 2) == "@"), "R1 steel never breaks")
+	check(p2.shield == 1 and GameState.lives == [5, 5], "R1 rows do not hurt teammate")
+
+	GameState.rows = [3, 1]
+	for _i in range(3):
+		b.try_fire_player(0)
+	check(not b.try_fire_player(0) and b.try_fire_player(1) and not b.try_fire_player(1), "R1 rows counted per player")
+	check(b.bullets.size() == 16, "R1 2P still fires one bullet")
+	await _frames(20)
+	check(b.player_group_count(0) == 3 and b.player_group_count(1) == 1, "R1 teammates' bullets pass each other")
+	_clear_bullets(b)
+
+	GameState.rows[0] = 2
+	for i in range(4):
+		await _tap_key(KEY_K)
+		check(b.player_group_count(0) == mini(i + 1, 2), "R1 K key stops at 2 rows")
+	p.shield = 0
+	p.invincible_timer = 0.0
+	GameState.rows[1] = 4
+	_enemy_bullet(b, p.get_center())
+	await _frames(1)
+	check(GameState.lives == [4, 5] and GameState.stars[0] == 4 and GameState.rows == [1, 4], "R1 death keeps bullets, resets own rows")
+	check(not b.try_fire_player(0), "R1 old rows still count after respawn")
+	_clear_bullets(b)
+	b.apply_item("star", 0)
+	check(GameState.rows == [2, 4], "R1 rows build up again")
+	b.load_stage(2)
+	check(GameState.stars == [4, 0] and GameState.rows == [2, 4], "R1 kept next stage")
+	await _frames(1)
+	check(b.hud._level_vals[0].text == "5×2" and b.hud._level_vals[1].text == "1×4", "R1 HUD")
+	GameState.new_game()
+	check(GameState.stars == [0, 0] and GameState.rows == [1, 1], "R1 new game starts from 1×1")
+	await _free_coop(b)
+
+func test_helmet() -> void:
+	var b: Node2D = await _quiet_battle(1, 960)
+	var p: Tank = b.players[0]
+	check(p.shield == 1, "H2 stage start has shield")
+	p.invincible_timer = 0.5
+	b.apply_item("helmet", 0)
+	check(p.shield == 1 and p.invincible_timer == 0.5, "H2 no stacking, no invincibility")
+	p.shield = 0
+	_place_item(b, "helmet", p.position)
+	await _frames(1)
+	check(p.shield == 1 and p.invincible_timer <= 0.5, "H2 pickup restores shield")
+	await _frames(700)
+	check(p.shield == 1 and p.invincible_timer == 0.0, "H2 shield has no time limit")
+	_enemy_bullet(b, p.get_center())
+	await _frames(1)
+	check(p.shield == 0 and p.invincible_timer == 1.0 and GameState.lives[0] == 5, "H2 blocks one hit, then 1s invincible")
+	p.invincible_timer = 0.0
+	_enemy_bullet(b, p.get_center())
+	await _frames(1)
+	check(GameState.lives[0] == 4 and b.players[0].shield == 1, "H2 respawn has shield")
+	b.players[0].shield = 0
+	b.load_stage(2)
+	check(b.players[0].shield == 1, "H2 next stage has shield")
+	await _free_battle(b)
+
+	var cfg := ConfigFile.new()
+	cfg.set_value("game", "helmet_time", 30)
+	cfg.set_value("game", "clock_time", 25)
+	cfg.save(GameState.settings_path)
+	GameState.load_settings()
+	check(not GameState.settings.has("helmet_time") and GameState.settings["clock_time"] == 25, "N6 old helmet setting ignored")
+	GameState.save_settings()
+	cfg.clear()
+	cfg.load(GameState.settings_path)
+	check(not cfg.has_section_key("game", "helmet_time") and cfg.get_value("game", "clock_time") == 25, "N6 old helmet setting dropped on save")
+	GameState.reset_settings()
+
+func test_bombs() -> void:
+	var b: Node2D = await _quiet_battle(1, 970, true)
+	b.clock_timer = 99999.0
+	_add_enemy(b, "basic", Vector2(256, 256), 9)
+	_add_enemy(b, "armor", Vector2(512, 256), 9)
+	check(not b.try_bomb(0) and GameState.bombs == [0, 0] and b._enemy_count() == 2, "K1 nothing without bombs")
+	_place_item(b, "grenade", b.players[0].position)
+	await _frames(1)
+	b.apply_item("grenade", 0)
+	b.apply_item("grenade", 1)
+	await _frames(1)
+	check(GameState.bombs == [2, 1] and b._enemy_count() == 2, "K1 pickup only counts")
+	check(b.hud._bomb_vals[0].text == "2" and b.hud._bomb_vals[1].text == "1", "K1 HUD")
+	check(b.try_bomb(0) and GameState.bombs == [1, 1] and b._enemy_count() == 0, "K1 costs one, destroys minions")
+	check(GameState.score == 500 and GameState.kills == {"basic": 1, "armor": 1}, "K1 scores")
+	check(b.players[0] != null and b.players[1] != null and GameState.lives == [5, 5], "K1 players unharmed")
+	b.load_stage(2)
+	check(GameState.bombs == [1, 1], "K1 kept next stage")
+	b._kill_player(b.players[0])
+	check(GameState.bombs == [0, 1], "K1 death clears own bombs")
+	GameState.bombs[0] = 98
+	for expected in [99, 99]:
+		b.apply_item("grenade", 0)
+		check(GameState.bombs[0] == expected, "K1 limit 99")
+	GameState.lives[1] = 1
+	b._kill_player(b.players[1])
+	GameState.bombs[1] = 1
+	check(not b.try_bomb(1) and GameState.bombs[1] == 1, "K1 out player cannot bomb")
+	GameState.new_game()
+	check(GameState.bombs == [0, 0], "K1 new game has none")
+	await _free_coop(b)
+
+	var b2: Node2D = await _quiet_battle(1, 971)
+	_add_enemy(b2, "basic", Vector2(256, 256), 0)
+	b2.spawn_queue.clear()
+	GameState.bombs[0] = 1
+	b2.try_bomb(0)
+	await _frames(200)
+	check(b2.outcome == b2.Outcome.CLEAR, "K1 bombing the last enemy clears")
+	await _free_battle(b2)
+
+func _check_bomb_press(b: Node2D, who: int, send: Callable, label: String) -> void:
+	GameState.bombs = [5, 5]
+	_add_enemy(b, "basic", Vector2(256, 64), 0)
+	send.call(true)
+	await _frames(4)
+	send.call(false)
+	await _frames(2)
+	check(GameState.bombs[who] == 4 and GameState.bombs[1 - who] == 5 and b._enemy_count() == 0, "K2 %s, bombs=%s" % [label, GameState.bombs])
+
+func test_bomb_keys() -> void:
+	var b: Node2D = await _quiet_battle(1, 972)
+	b.clock_timer = 99999.0
+	await _check_bomb_press(b, 0, func(on: bool) -> void: _send_key(KEY_L, on), "single L")
+	await _check_bomb_press(b, 0, func(on: bool) -> void: _send_joy_button(JOY_BUTTON_B, on), "single pad B")
+	check(b.bullets.is_empty(), "K2 bomb keys do not fire")
+	await _tap_joy(JOY_BUTTON_A)
+	check(GameState.bombs[0] == 4 and b.player_group_count(0) == 1, "K2 pad A only fires")
+	GameState.bombs[0] = 0
+	_add_enemy(b, "basic", Vector2(256, 64), 0)
+	await _tap_key(KEY_L)
+	check(GameState.bombs[0] == 0 and b._enemy_count() == 1, "K2 key does nothing at 0")
+	await _free_battle(b)
+
+	var b2: Node2D = await _quiet_battle(1, 973, true)
+	b2.clock_timer = 99999.0
+	await _check_bomb_press(b2, 0, func(on: bool) -> void: _send_key(KEY_L, on), "1P L")
+	await _check_bomb_press(b2, 1, func(on: bool) -> void: _send_key(KEY_KP_ENTER, on), "2P keypad Enter")
+	var ids: Array[int] = [0, 1]
+	GameState.assign_pads(ids)
+	for device in ids:
+		await _check_bomb_press(b2, GameState.pads.find(device), func(on: bool) -> void: _pad_button(device, JOY_BUTTON_B, on), "pad %d B" % device)
+	check(b2.bullets.is_empty(), "K2 coop bomb keys do not fire")
+	ids = []
+	GameState.assign_pads(ids)
+	await _free_coop(b2)
+
+func test_start_args() -> void:
+	for row: Array in [[-1, 0, 1], [0, 0, 1], [1, 1, 1], [2, 2, 1], [3, 3, 1], [4, 4, 1], [5, 4, 2], [6, 4, 3], [7, 4, 4], [8, 4, 5], [9, 4, 6], [10, 4, 7], [11, 4, 8], [12, 4, 9], [13, 4, 10], [14, 4, 10]]:
+		check(GameState.apply_args(PackedStringArray(["--stars=%d" % row[0]])) and GameState.stars == [row[1], row[1]] and GameState.rows == [row[2], row[2]], "N7 --stars=%d" % row[0])
+	for row: Array in [[-1, 0], [0, 0], [3, 3], [99, 99], [100, 99]]:
+		check(GameState.apply_args(PackedStringArray(["--bombs=%d" % row[0]])) and GameState.bombs == [row[1], row[1]], "N7 --bombs=%d" % row[0])
+	check(not GameState.apply_args(PackedStringArray(["--bombs=x"])) and GameState.bombs == [0, 0], "N7 bad --bombs ignored")
+
+	GameState.settings["super_time"] = 25
+	GameState.settings["pierce_time"] = 45
+	var before := GameState.settings.duplicate()
+	check(GameState.apply_args(PackedStringArray(["--stage=20", "--players=2", "--items=super,pierce", "--stars=9", "--bombs=3", "--boss-hp=200"])), "N7 example accepted")
+	var b: Node2D = (load("res://scenes/battle.tscn") as PackedScene).instantiate()
+	add_child(b)
+	check(b.players.all(func(p: Tank) -> bool: return p.super_timer == 25.0) and GameState.pierce_left == [45.0, 45.0], "N7 super and pierce for both, by settings")
+	check(GameState.stage == 20 and b.bosses.map(func(t: Tank) -> int: return t.hp) == [200, 200] and GameState.stars == [4, 4] and GameState.rows == [6, 6] and GameState.bombs == [3, 3], "N7 example values")
+	check(GameState.settings == before, "N7 args keep settings")
+	b.load_stage(1)
+	check(b.players.all(func(p: Tank) -> bool: return p.super_timer == 0.0) and GameState.pierce_left == [45.0, 45.0], "N7 super only first stage, pierce continues")
+	await _free_battle(b)
+	GameState.apply_args(PackedStringArray(["--items=super,pierce", "--stars=9", "--bombs=3"]))
+	GameState.new_game()
+	check(GameState.stars == [0, 0] and GameState.rows == [1, 1] and GameState.bombs == [0, 0] and GameState.pierce_left == [0.0, 0.0], "N7 restart clears args")
+	var b2 := _make_battle(1, 980)
+	check(b2.players[0].super_timer == 0.0, "N7 restart clears super")
+	await _free_battle(b2)
+	GameState.reset_settings()
+
+func test_player_hud() -> void:
+	for stage_num in [1, 5, 40]:
+		for coop: bool in [false, true]:
+			var b: Node2D = await _quiet_battle(stage_num, 990, coop)
+			for i in range(GameState.players):
+				b.players[i].super_timer = 60.0
+				b.players[i].hedgehog_timer = 59.5
+				GameState.pierce_left[i] = 59.5
+				GameState.boat[i] = true
+				GameState.stars[i] = 4
+				GameState.rows[i] = 10
+				GameState.bombs[i] = 99
+			for t: Tank in b.bosses:
+				t.hp = 4000 - t.boss_index
+			await _frames(3)
+			if stage_num == 40:
+				check(b.hud._boss_vals.map(func(x: Label) -> String: return x.text) == ["4000", "3999", "3998", "3997"] and b.hud._boss_bars.map(func(x: ProgressBar) -> float: return x.value) == [4000.0, 3999.0, 3998.0, 3997.0], "H1 a row for each boss")
+				check((b.hud._boss_vals + b.hud._boss_bars).all(func(x: Control) -> bool: return x.size.y >= x.get_minimum_size().y and x.size.y >= 10.0), "H1 boss rows not cut off")
+			var box: VBoxContainer = b.hud.get_child(1)
+			var need := box.get_combined_minimum_size()
+			print("hud stage %d players %d: %s" % [stage_num, GameState.players, need])
+			check(box.position.y + need.y <= 832.0 and need.x <= 132.0, "H3 HUD fits stage %d coop=%s, got %s" % [stage_num, coop, need])
+			for i in range(GameState.players):
+				check(b.hud._level_vals[i].text == "5×10" and b.hud._bomb_vals[i].text == "99", "H3 bullets and bombs")
+				check(b.hud._gear_vals[i].text == "超级 60 击穿 60 刺猬 60 船", "H3 gear, got %s" % b.hud._gear_vals[i].text)
+				check(b.hud._gear_vals[i].get_visible_line_count() == b.hud._gear_vals[i].get_line_count(), "H3 gear not cut off")
+			await _free_battle(b)
+			GameState.players = 1
+
+func test_page_guard() -> void:
+	for row: Array in [["stage_clear", "stage_intro"], ["game_over", "stage_intro"], ["victory", "stage_intro"]]:
+		for key: Key in [KEY_KP_ENTER, KEY_ENTER]:
+			GameState.new_game()
+			get_tree().current_scene = null
+			get_tree().change_scene_to_file("res://scenes/%s.tscn" % row[0])
+			var page := await _wait_scene(row[0])
+			if page == null:
+				return
+			await _tap_key(key)
+			await _frames(3)
+			check(get_tree().current_scene == page, "G10 %s ignores key %d at once" % [row[0], key])
+			await _frames(15)
+			await _tap_key(key)
+			await _frames(2)
+			check(get_tree().current_scene == page, "G10 %s ignores key %d at 0.4s" % [row[0], key])
+			await _frames(12)
+			await _tap_key(key)
+			await _wait_scene(row[1])
+			get_tree().current_scene.queue_free()
+			get_tree().current_scene = null
+			await _frames(2)
+	GameState.new_game()

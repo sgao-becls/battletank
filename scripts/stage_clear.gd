@@ -87,7 +87,7 @@ func _ready() -> void:
 	continue_button.grab_focus()
 
 func _input(event: InputEvent) -> void:
-	if event is InputEventJoypadButton and event.is_action("ui_accept") and _accept_guard.time_left > 0.0:
+	if (event is InputEventJoypadButton or event is InputEventKey) and event.is_action("ui_accept") and _accept_guard.time_left > 0.0:
 		get_viewport().set_input_as_handled()
 
 func _on_continue_pressed() -> void:

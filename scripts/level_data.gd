@@ -1,6 +1,6 @@
 class_name LevelData
 
-const STAGE_COUNT := 20
+const STAGE_COUNT := 40
 const VALID_CHARS := ".#@~%-EPB"
 
 static func load_stage(stage: int) -> Dictionary:

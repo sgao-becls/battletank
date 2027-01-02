@@ -10,6 +10,7 @@ var group_id := 0
 var dir := Vector2i.UP
 var speed := 360.0
 var pierce := false
+var damage := 1
 var hit_ids: Array[int] = []
 
 var _tex: Texture2D

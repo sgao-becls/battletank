@@ -50,5 +50,17 @@ bash scripts/check.sh
 ## 素材授权
 全部 2D 素材均为 CC0 授权或本项目自绘，来源与修改说明见 `assets/ATTRIBUTION.md`。
 
-## 导出说明
-以后导出时要把 `*.txt` 和 `*.json` 加入导出的包含规则，否则关卡读不到。
+## 构建（macOS）
+需要先安装与 Godot 版本一致的导出模板（`4.8.stable`，位于 `~/Library/Application Support/Godot/export_templates/4.8.stable/`，可在编辑器 Editor → Manage Export Templates 下载）。`export_presets.cfg` 中已有名为 `macOS` 的预设，输出到 `build/BattleTank.app`：
+```bash
+# Release 版
+godot --headless --path . --export-release "macOS" build/BattleTank.app
+
+# Debug 版
+godot --headless --path . --export-debug "macOS" build/BattleTank.app
+```
+也可在编辑器中 Project → Export → macOS → Export Project。
+
+说明：
+- 导出包含规则里已加入 `*.txt` 和 `*.json`，否则关卡读不到；`build/*` 已排除，避免把输出再打包进去。
+- 未配置签名和公证，发给他人时需右键打开，或在导出选项里配置 codesign / notarization。

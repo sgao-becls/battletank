@@ -13,6 +13,7 @@ const SETTINGS := {
 	"base_hp": {"label": "基地血量上限", "default": 5, "min": 1, "max": 10, "step": 1, "unit": ""},
 	"boss_hp_percent": {"label": "Boss 血量倍率", "default": 100, "min": 10, "max": 200, "step": 10, "unit": "%"},
 	"speed_level": {"label": "坦克速度", "default": 3, "min": 1, "max": 7, "step": 1, "unit": " 档"},
+	"hit_feel": {"label": "打击感", "default": 2, "min": 0, "max": 3, "step": 1, "unit": "", "names": ["关", "弱", "中", "强"]},
 }
 
 const MAX_BOMBS := 99

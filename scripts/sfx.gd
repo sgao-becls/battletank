@@ -13,8 +13,15 @@ const EVENTS: Array[StringName] = [
 	&"stage_clear",
 	&"game_over",
 	&"victory",
+	&"hit_light",
+	&"kill_light",
+	&"hit_boss",
+	&"hit_super",
+	&"kill_heavy",
+	&"blast",
 ]
 
+var play_counts: Dictionary = {}
 var _players: Dictionary = {}
 
 func _ready() -> void:
@@ -30,6 +37,7 @@ func toggle_mute() -> void:
 
 func play(event: StringName) -> void:
 	if _players.has(event):
+		play_counts[event] = int(play_counts.get(event, 0)) + 1
 		(_players[event] as AudioStreamPlayer).play()
 
 func has_event(event: StringName) -> bool:
@@ -52,6 +60,12 @@ func _build_sounds() -> void:
 	_register(&"stage_clear", _make_notes([523.25, 659.25, 783.99, 1046.5, 1318.5], 0.1, 0.38))
 	_register(&"game_over", _make_notes([392.0, 349.23, 311.13, 261.63], 0.16, 0.4))
 	_register(&"victory", _make_notes([523.25, 659.25, 783.99, 1046.5, 783.99, 1046.5, 1318.5], 0.11, 0.4))
+	_register(&"hit_light", _make_sweep(900.0, 500.0, 0.05, 0.3, false))
+	_register(&"kill_light", _make_sweep(220.0, 90.0, 0.16, 0.42, true))
+	_register(&"hit_boss", _make_sweep(260.0, 150.0, 0.09, 0.42, true))
+	_register(&"hit_super", _make_sweep(520.0, 140.0, 0.12, 0.45, true))
+	_register(&"kill_heavy", _make_sweep(140.0, 40.0, 0.4, 0.55, true))
+	_register(&"blast", _make_sweep(110.0, 28.0, 0.6, 0.6, true))
 
 func _register(event: StringName, stream: AudioStreamWAV) -> void:
 	var player := AudioStreamPlayer.new()
